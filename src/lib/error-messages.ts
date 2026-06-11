@@ -1,0 +1,94 @@
+import type { ApiError } from '@/api/types';
+
+/**
+ * Словарь домен-код → человекочитаемый ru-текст (план §10.1, common §4.3).
+ * Покрывает все доменные коды Admin Web. Ключи стабильны (snake/UPPER_CASE),
+ * совпадают с серверными `code` и ключами в карте `errors`.
+ */
+const CODE_MESSAGES: Record<string, string> = {
+  /* ─── Аутентификация / сессия ─── */
+  INVALID_CREDENTIALS: 'Неверный email или пароль',
+  USER_DEACTIVATED: 'Аккаунт деактивирован',
+  COMPANY_SUSPENDED: 'Компания приостановлена',
+  INVALID_TOKEN: 'Сессия недействительна, войдите снова',
+  SESSION_EXPIRED: 'Сессия истекла, войдите снова',
+
+  /* ─── Пользователи / справочники (дубликаты) ─── */
+  DUPLICATE_PHONE: 'Телефон уже занят',
+  DUPLICATE_EMAIL: 'Email уже занят',
+
+  /* ─── Точки ─── */
+  POINT_BLOCKED: 'Продажи по точке заблокированы',
+  POINT_NOT_ACTIVE: 'Точка не активна',
+  POINT_NOT_FOUND: 'Точка не найдена',
+  POINT_REQUIRED_FIELDS: 'Заполните обязательные поля и координаты точки',
+
+  /* ─── Опасные действия / основания ─── */
+  REASON_REQUIRED: 'Укажите основание',
+  RETURN_REASON_REQUIRED: 'Укажите причину возврата',
+
+  /* ─── Дебиторка / лимиты ─── */
+  RECEIVABLE_BELOW_ZERO: 'Корректировка увела бы долг ниже нуля',
+  OVER_CREDIT_LIMIT: 'Превышен кредитный лимит — требуется ручное разрешение',
+
+  /* ─── Остатки / наличные ─── */
+  INSUFFICIENT_WAREHOUSE_STOCK: 'Недостаточно товара на складе',
+  INSUFFICIENT_VAN_STOCK: 'Недостаточно товара у ТП',
+  INSUFFICIENT_CASH: 'Недостаточно наличных у ТП',
+
+  /* ─── Обработка заказа ─── */
+  ORDER_ALREADY_SHIPPED: 'Заказ уже отгружен',
+  ORDER_NOT_NEW: 'Заказ не в статусе «Новый»',
+
+  /* ─── Визит / чекап ─── */
+  CHECKUP_REQUIRED: 'Чекап не выполнен — действие недоступно',
+  SIGNATURE_REQUIRED: 'Требуется подпись',
+
+  /* ─── Скоуп / доступ ─── */
+  SCOPE_FORBIDDEN: 'Объект вне зоны вашего доступа',
+
+  /* ─── Каталог / возвраты ─── */
+  PRODUCT_NOT_IN_CATALOG: 'Товар вне каталога',
+  RETURN_SOURCE_NOT_FOUND: 'Не найден исходный документ для возврата',
+
+  /* ─── *_NOT_FOUND (скрываем существование вне тенант-скоупа) ─── */
+  CHECKLIST_NOT_FOUND: 'Чек-лист не найден',
+  PRODUCT_NOT_FOUND: 'Товар не найден',
+  COUNTERPARTY_NOT_FOUND: 'Контрагент не найден',
+  WAREHOUSE_NOT_FOUND: 'Склад не найден',
+  USER_NOT_FOUND: 'Пользователь не найден',
+};
+
+/** Фолбэк по HTTP-коду, когда домен-код отсутствует. */
+const HTTP_MESSAGES: Record<number, string> = {
+  0: 'Что-то пошло не так, повторите',
+  400: 'Некорректный запрос',
+  401: 'Сессия истекла, войдите снова',
+  403: 'Нет доступа',
+  404: 'Не найдено',
+  409: 'Конфликт состояния',
+  413: 'Файл слишком большой',
+  422: 'Проверьте корректность данных',
+  429: 'Слишком много запросов, повторите позже',
+  500: 'Что-то пошло не так, повторите',
+  503: 'Сервис временно недоступен',
+};
+
+/**
+ * Человекочитаемое сообщение для нормализованной ошибки.
+ * Приоритет: домен-код → серверный `message` → фолбэк по HTTP → общий.
+ */
+export function getErrorMessage(apiError: ApiError): string {
+  if (apiError.code && CODE_MESSAGES[apiError.code]) {
+    return CODE_MESSAGES[apiError.code];
+  }
+  if (apiError.message) {
+    return apiError.message;
+  }
+  return HTTP_MESSAGES[apiError.status] ?? HTTP_MESSAGES[0];
+}
+
+/** Текст причины полевой ошибки по ключу (`errors`-карта) или сам ключ как фолбэк. */
+export function getFieldErrorMessage(key: string): string {
+  return CODE_MESSAGES[key] ?? key;
+}

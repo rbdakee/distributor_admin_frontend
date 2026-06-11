@@ -1,0 +1,170 @@
+/**
+ * Единый источник правды по навигации Admin Web (план §8.4 нижняя навигация, §8.6 sidebar).
+ *
+ * Импортируется и десктопным Sidebar, и мобильным BottomNav (блок 2D), и хуком `useScopedNav`.
+ * Видимость пунктов/групп считается по роли (`roles`) хелпером `canSee` из `lib/scope`.
+ * Иконки — из `lucide-react`.
+ */
+
+import type { LucideIcon } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Footprints,
+  Camera,
+  Map,
+  Store,
+  Route,
+  Users,
+  UserCog,
+  FileText,
+  Banknote,
+  Wallet,
+  UsersRound,
+  SlidersHorizontal,
+  Warehouse,
+  Truck,
+  Coins,
+  RefreshCw,
+  ScrollText,
+  BookOpen,
+  ListChecks,
+  Settings,
+} from 'lucide-react';
+import type { WebRole } from './scope';
+
+/** Пункт меню: путь, подпись, иконка и роли, которым он виден. */
+export interface NavItem {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  roles: WebRole[];
+}
+
+/** Группа пунктов меню (раздел сайдбара). */
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+/**
+ * Полное сгруппированное меню (план §8.6). Порядок групп и пунктов — как в плане.
+ * Sidebar рендерит группы, фильтруя по роли; пустые группы скрывает `useScopedNav`.
+ */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    label: 'Обзор',
+    items: [
+      {
+        path: '/dashboard',
+        label: 'Дашборд',
+        icon: LayoutDashboard,
+        roles: ['admin', 'supervisor', 'warehouse'],
+      },
+    ],
+  },
+  {
+    label: 'Поле',
+    items: [
+      { path: '/visits', label: 'Визиты', icon: Footprints, roles: ['admin', 'supervisor'] },
+      { path: '/photos', label: 'Фото-лента', icon: Camera, roles: ['admin', 'supervisor'] },
+      { path: '/map', label: 'Карта', icon: Map, roles: ['admin', 'supervisor'] },
+    ],
+  },
+  {
+    label: 'Точки',
+    items: [
+      { path: '/points', label: 'Список точек', icon: Store, roles: ['admin', 'supervisor'] },
+      { path: '/routes', label: 'Маршруты', icon: Route, roles: ['admin', 'supervisor'] },
+    ],
+  },
+  {
+    label: 'Команда',
+    items: [
+      { path: '/employees', label: 'Сотрудники', icon: Users, roles: ['admin', 'supervisor'] },
+      { path: '/users', label: 'Пользователи', icon: UserCog, roles: ['admin'] },
+    ],
+  },
+  {
+    label: 'Документы',
+    items: [
+      { path: '/documents', label: 'Документы', icon: FileText, roles: ['admin', 'supervisor'] },
+      {
+        path: '/cash-refund-requests',
+        label: 'Денежные возвраты',
+        icon: Banknote,
+        roles: ['admin'],
+      },
+    ],
+  },
+  {
+    label: 'Финансы',
+    items: [
+      { path: '/receivables', label: 'Сводка дебиторки', icon: Wallet, roles: ['admin'] },
+      { path: '/receivables/debtors', label: 'Должники', icon: UsersRound, roles: ['admin'] },
+      { path: '/limits', label: 'Лимиты', icon: SlidersHorizontal, roles: ['admin'] },
+    ],
+  },
+  {
+    label: 'Склад и ТП',
+    items: [
+      {
+        path: '/warehouses',
+        label: 'Склады и остатки',
+        icon: Warehouse,
+        roles: ['admin', 'warehouse'],
+      },
+      {
+        path: '/van-inventory',
+        label: 'Товар у ТП',
+        icon: Truck,
+        roles: ['admin', 'supervisor', 'warehouse'],
+      },
+      { path: '/cash', label: 'Наличные у ТП', icon: Coins, roles: ['admin'] },
+    ],
+  },
+  {
+    label: 'Контроль',
+    items: [
+      {
+        path: '/sync',
+        label: 'Монитор синхронизации',
+        icon: RefreshCw,
+        roles: ['admin', 'warehouse'],
+      },
+      { path: '/audit', label: 'Журнал аудита', icon: ScrollText, roles: ['admin'] },
+    ],
+  },
+  {
+    label: 'Настройки',
+    items: [
+      { path: '/catalog', label: 'Справочники', icon: BookOpen, roles: ['admin'] },
+      { path: '/checklists', label: 'Чек-листы', icon: ListChecks, roles: ['admin'] },
+      { path: '/settings', label: 'Системные настройки', icon: Settings, roles: ['admin'] },
+    ],
+  },
+];
+
+/**
+ * Нижняя навигация по роли (план §8.4): ровно 4 вкладки на роль.
+ * Пятую вкладку «Ещё» (открывает полное меню листом) добавляет сам BottomNav.
+ */
+export const BOTTOM_NAV_BY_ROLE: Record<WebRole, NavItem[]> = {
+  admin: [
+    { path: '/dashboard', label: 'Обзор', icon: LayoutDashboard, roles: ['admin'] },
+    { path: '/documents', label: 'Документы', icon: FileText, roles: ['admin'] },
+    { path: '/receivables', label: 'Дебиторка', icon: Wallet, roles: ['admin'] },
+    { path: '/warehouses', label: 'Склад', icon: Warehouse, roles: ['admin'] },
+  ],
+  supervisor: [
+    { path: '/dashboard', label: 'Обзор', icon: LayoutDashboard, roles: ['supervisor'] },
+    { path: '/visits', label: 'Визиты', icon: Footprints, roles: ['supervisor'] },
+    { path: '/points', label: 'Точки', icon: Store, roles: ['supervisor'] },
+    { path: '/employees', label: 'Сотрудники', icon: Users, roles: ['supervisor'] },
+  ],
+  warehouse: [
+    { path: '/dashboard', label: 'Обзор', icon: LayoutDashboard, roles: ['warehouse'] },
+    { path: '/warehouses', label: 'Остатки', icon: Warehouse, roles: ['warehouse'] },
+    { path: '/van-inventory', label: 'Товар у ТП', icon: Truck, roles: ['warehouse'] },
+    { path: '/sync', label: 'Монитор', icon: RefreshCw, roles: ['warehouse'] },
+  ],
+};

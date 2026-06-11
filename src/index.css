@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  /* ─────────────────────────── База (light) — дефолт-тема EMERALD (план §8.1) ───────────────────────────
+   * Брендовые токены (--primary/--accent/--ring) меняются по теме через [data-theme].
+   * Статусные (--success/--warning/--destructive/--info) и нейтральные — общие для всех тем.
+   */
+  :root {
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+
+    /* Статусы — общие для всех тем (фиксированная семантика). */
+    --success: 142 71% 38%;
+    --success-foreground: 210 40% 98%;
+    --warning: 38 92% 50%;
+    --warning-foreground: 222 47% 11%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 210 40% 98%;
+    --info: 199 89% 48%;
+    --info-foreground: 210 40% 98%;
+
+    --radius: 0.625rem;
+
+    /* Бренд по умолчанию = emerald. */
+    --primary: 160 84% 39%;
+    --primary-foreground: 210 40% 98%;
+    --accent: 174 80% 32%;
+    --accent-foreground: 210 40% 98%;
+    --ring: 160 84% 39%;
+  }
+
+  /* ─────────────────────────── Переключаемые палитры (только бренд-токены) ─────────────────────────── */
+  [data-theme='indigo'] {
+    --primary: 243 75% 59%;
+    --accent: 262 83% 58%;
+    --ring: 243 75% 59%;
+  }
+  [data-theme='slate'] {
+    --primary: 215 25% 27%;
+    --accent: 38 92% 50%;
+    --ring: 215 25% 27%;
+    --accent-foreground: 222 47% 11%;
+  }
+  [data-theme='blue'] {
+    /* = superadmin */
+    --primary: 217 91% 60%;
+    --accent: 262 83% 58%;
+    --ring: 217 91% 60%;
+  }
+
+  /* ─────────────────────────── Тёмная тема — осветлённые нейтральные (план §8.1) ─────────────────────────── */
+  .dark {
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --card: 222 47% 13%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 13%;
+    --popover-foreground: 210 40% 98%;
+    --secondary: 217 33% 18%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 18%;
+    --muted-foreground: 215 20% 65%;
+    --border: 217 33% 22%;
+    --input: 217 33% 22%;
+    /* Статусы — читаемые на тёмном фоне. */
+    --success: 142 71% 45%;
+    --success-foreground: 222 47% 11%;
+    --warning: 38 92% 55%;
+    --warning-foreground: 222 47% 11%;
+    --destructive: 0 63% 45%;
+    --destructive-foreground: 210 40% 98%;
+    --info: 199 89% 55%;
+    --info-foreground: 222 47% 11%;
+    /* Бренд-токены (--primary/--accent/--ring) приходят из активного [data-theme];
+       при необходимости их можно осветлить в .dark[data-theme="x"]. */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'rlig' 1, 'calt' 1;
+  }
+}

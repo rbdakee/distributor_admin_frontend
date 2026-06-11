@@ -1,0 +1,5556 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/admin/settings": {
+      "get": {
+        "operationId": "AdminSettingsController_getSettings_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Settings"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminSettingsController_updateSettings_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Settings"
+        ]
+      }
+    },
+    "/api/v1/admin/points": {
+      "get": {
+        "operationId": "AdminTradePointsController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "region",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "Алматы",
+              "type": "string"
+            }
+          },
+          {
+            "name": "supervisorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7b",
+              "type": "string"
+            }
+          },
+          {
+            "name": "salesRepId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "active",
+              "type": "string",
+              "enum": [
+                "new",
+                "active",
+                "suspended",
+                "archived"
+              ]
+            }
+          },
+          {
+            "name": "hasDebt",
+            "required": false,
+            "in": "query",
+            "description": "true → только точки с долгом > 0 (дебиторка, BP 8)",
+            "schema": {
+              "example": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationTradePointResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      },
+      "post": {
+        "operationId": "AdminTradePointsController_create_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTradePointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}": {
+      "get": {
+        "operationId": "AdminTradePointsController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminTradePointsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTradePointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}/activate": {
+      "post": {
+        "operationId": "AdminTradePointsController_activate_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}/suspend": {
+      "post": {
+        "operationId": "AdminTradePointsController_suspend_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}/archive": {
+      "post": {
+        "operationId": "AdminTradePointsController_archive_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}/block": {
+      "post": {
+        "operationId": "AdminTradePointsController_block_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BlockPointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}/unblock": {
+      "post": {
+        "operationId": "AdminTradePointsController_unblock_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnblockPointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{id}/limit": {
+      "patch": {
+        "operationId": "AdminTradePointsController_patchLimit_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchLimitDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradePoint"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Trade Points"
+        ]
+      }
+    },
+    "/api/v1/admin/products": {
+      "get": {
+        "operationId": "AdminProductsController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "archived",
+            "required": false,
+            "in": "query",
+            "description": "true → показать архивные товары",
+            "schema": {
+              "example": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationProductResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Products"
+        ]
+      },
+      "post": {
+        "operationId": "AdminProductsController_create_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Products"
+        ]
+      }
+    },
+    "/api/v1/admin/products/{id}": {
+      "get": {
+        "operationId": "AdminProductsController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Products"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminProductsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Product"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Products"
+        ]
+      }
+    },
+    "/api/v1/admin/counterparties": {
+      "get": {
+        "operationId": "AdminCounterpartiesController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "archived",
+            "required": false,
+            "in": "query",
+            "description": "true → показать архивных контрагентов",
+            "schema": {
+              "example": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationCounterpartyResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Counterparties"
+        ]
+      },
+      "post": {
+        "operationId": "AdminCounterpartiesController_create_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCounterpartyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counterparty"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Counterparties"
+        ]
+      }
+    },
+    "/api/v1/admin/counterparties/{id}": {
+      "get": {
+        "operationId": "AdminCounterpartiesController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counterparty"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Counterparties"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminCounterpartiesController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCounterpartyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counterparty"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Catalog — Counterparties"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses": {
+      "get": {
+        "operationId": "AdminWarehousesController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "archived",
+            "required": false,
+            "in": "query",
+            "description": "true → показать архивные склады",
+            "schema": {
+              "example": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationWarehouseResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      },
+      "post": {
+        "operationId": "AdminWarehousesController_create_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWarehouseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses/{id}": {
+      "get": {
+        "operationId": "AdminWarehousesController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminWarehousesController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWarehouseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Warehouse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses/{id}/stock": {
+      "get": {
+        "operationId": "AdminWarehousesController_stock_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseStockReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses/{id}/movements": {
+      "get": {
+        "operationId": "AdminWarehousesController_movements_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationWarehouseMovementResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses/{id}/receipt": {
+      "post": {
+        "operationId": "AdminWarehousesController_receipt_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptWarehouseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseStockReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses/{id}/issue": {
+      "post": {
+        "operationId": "AdminWarehousesController_issue_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueWarehouseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseStockReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/warehouses/{id}/correct": {
+      "post": {
+        "operationId": "AdminWarehousesController_correct_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectWarehouseStockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WarehouseStockReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Warehouses"
+        ]
+      }
+    },
+    "/api/v1/admin/van-inventory": {
+      "get": {
+        "operationId": "AdminVanInventoryController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationVanRepInventorySummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Van Inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/van-inventory/{repId}": {
+      "get": {
+        "operationId": "AdminVanInventoryController_reconcile_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Van Inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/van-inventory/{repId}/load": {
+      "post": {
+        "operationId": "AdminVanInventoryController_load_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VanItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Van Inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/van-inventory/{repId}/handover": {
+      "post": {
+        "operationId": "AdminVanInventoryController_handover_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VanItemsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Van Inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/van-inventory/{repId}/correct": {
+      "post": {
+        "operationId": "AdminVanInventoryController_correct_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectVanInventoryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VanReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Van Inventory"
+        ]
+      }
+    },
+    "/api/v1/admin/checklists": {
+      "get": {
+        "operationId": "AdminChecklistsController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "archived",
+            "required": false,
+            "in": "query",
+            "description": "true → показать архивные чек-листы",
+            "schema": {
+              "example": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationChecklistResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Checklists"
+        ]
+      },
+      "post": {
+        "operationId": "AdminChecklistsController_create_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateChecklistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checklist"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Checklists"
+        ]
+      }
+    },
+    "/api/v1/admin/checklists/{id}": {
+      "get": {
+        "operationId": "AdminChecklistsController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checklist"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Checklists"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminChecklistsController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateChecklistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checklist"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Checklists"
+        ]
+      }
+    },
+    "/api/v1/admin/checklists/{id}/version": {
+      "post": {
+        "operationId": "AdminChecklistsController_addVersion_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddChecklistVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checklist"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Checklists"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "operationId": "AdminUsersController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "roleId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 5,
+              "type": "number"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationUserResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      },
+      "post": {
+        "operationId": "AdminUsersController_create_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAdminUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "get": {
+        "operationId": "AdminUsersController_get_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminUsersController_update_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAdminUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/reset-password": {
+      "post": {
+        "operationId": "AdminUsersController_resetPassword_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/deactivate": {
+      "post": {
+        "operationId": "AdminUsersController_deactivate_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/activate": {
+      "post": {
+        "operationId": "AdminUsersController_activate_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReasonDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}/assignments": {
+      "put": {
+        "operationId": "AdminUsersController_setAssignments_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAssignmentsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Users"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/login": {
+      "post": {
+        "operationId": "AdminAuthController_login_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthEmailLoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin Auth"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/forgot-password": {
+      "post": {
+        "operationId": "AdminAuthController_forgotPassword_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthForgotPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Admin Auth"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/reset-password": {
+      "post": {
+        "operationId": "AdminAuthController_resetPassword_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthResetPasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Admin Auth"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/refresh": {
+      "post": {
+        "operationId": "AdminAuthController_refresh_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthRefreshDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Admin Auth"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/logout": {
+      "post": {
+        "operationId": "AdminAuthController_logout_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Auth"
+        ]
+      }
+    },
+    "/api/v1/admin/auth/me": {
+      "get": {
+        "operationId": "AdminAuthController_me_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Auth"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminAuthController_updateMe_v1",
+        "parameters": [
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthUpdateProfileDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Auth"
+        ]
+      }
+    },
+    "/api/v1/admin/cash": {
+      "get": {
+        "operationId": "AdminCashController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfinityPaginationCashRepSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Cash"
+        ]
+      }
+    },
+    "/api/v1/admin/cash/{repId}": {
+      "get": {
+        "operationId": "AdminCashController_reconcile_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Cash"
+        ]
+      }
+    },
+    "/api/v1/admin/cash/{repId}/deposit": {
+      "post": {
+        "operationId": "AdminCashController_deposit_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DepositCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Cash"
+        ]
+      }
+    },
+    "/api/v1/admin/cash/{repId}/correct": {
+      "post": {
+        "operationId": "AdminCashController_correct_v1",
+        "parameters": [
+          {
+            "name": "repId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectCashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Cash"
+        ]
+      }
+    },
+    "/api/v1/admin/receivables/points/{pointId}": {
+      "get": {
+        "operationId": "AdminReceivablesController_reconcile_v1",
+        "parameters": [
+          {
+            "name": "pointId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivableReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Receivables"
+        ]
+      }
+    },
+    "/api/v1/admin/receivables/points/{pointId}/adjust": {
+      "post": {
+        "operationId": "AdminReceivablesController_adjust_v1",
+        "parameters": [
+          {
+            "name": "pointId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "required": false,
+            "name": "x-custom-lang",
+            "schema": {
+              "example": "ru"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustReceivableDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivableReconciliation"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Admin Receivables"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Admin Web API",
+    "description": "API веб-кабинета (admin / supervisor / warehouse)",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "AdminPolicyFieldDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "example": true
+          },
+          "source": {
+            "type": "string",
+            "example": "standard"
+          },
+          "readOnly": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "value",
+          "source",
+          "readOnly"
+        ]
+      },
+      "AdminPolicySettingsDto": {
+        "type": "object",
+        "properties": {
+          "trainingRequired": {
+            "$ref": "#/components/schemas/AdminPolicyFieldDto"
+          },
+          "trainingMinScore": {
+            "$ref": "#/components/schemas/AdminPolicyFieldDto"
+          }
+        },
+        "required": [
+          "trainingRequired",
+          "trainingMinScore"
+        ]
+      },
+      "AdminSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "$ref": "#/components/schemas/AdminPolicySettingsDto"
+          },
+          "operational": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "defaultPaymentTermDays": {
+                "value": 14,
+                "source": "override"
+              },
+              "agingRanges": {
+                "value": [
+                  "0-7",
+                  "8-14",
+                  "15-30",
+                  "31-60",
+                  "60+"
+                ],
+                "source": "standard"
+              },
+              "geoTrackingIntervalSec": {
+                "value": 120,
+                "source": "standard"
+              },
+              "autoblockThresholds": {
+                "value": {
+                  "debtMinor": "50000000",
+                  "overdueDays": 30
+                },
+                "source": "override"
+              },
+              "kaspiEnabled": {
+                "value": true,
+                "source": "override"
+              }
+            }
+          }
+        },
+        "required": [
+          "policy",
+          "operational"
+        ]
+      },
+      "AdminAutoblockThresholdsDto": {
+        "type": "object",
+        "properties": {
+          "debtMinor": {
+            "type": "string",
+            "example": "50000000"
+          },
+          "overdueDays": {
+            "type": "number",
+            "example": 30
+          }
+        }
+      },
+      "UpdateAdminSettingsDto": {
+        "type": "object",
+        "properties": {
+          "defaultPaymentTermDays": {
+            "type": "number",
+            "example": 14
+          },
+          "agingRanges": {
+            "example": [
+              "0-7",
+              "8-14",
+              "15-30",
+              "31-60",
+              "60+"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "geoTrackingIntervalSec": {
+            "type": "number",
+            "example": 120
+          },
+          "autoblockThresholds": {
+            "$ref": "#/components/schemas/AdminAutoblockThresholdsDto"
+          },
+          "kaspiEnabled": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "CreateCompanyAdminInlineDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@company.kz"
+          },
+          "password": {
+            "type": "string",
+            "example": "secret123"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Петров П.П."
+          }
+        }
+      },
+      "AutoblockThresholdsDto": {
+        "type": "object",
+        "properties": {
+          "debtMinor": {
+            "type": "string",
+            "example": "50000000"
+          },
+          "overdueDays": {
+            "type": "number",
+            "example": 30
+          }
+        }
+      },
+      "CreateCompanyConfigDto": {
+        "type": "object",
+        "properties": {
+          "defaultPaymentTermDays": {
+            "type": "number",
+            "example": 14
+          },
+          "agingRanges": {
+            "example": [
+              "0-7",
+              "8-14",
+              "15-30",
+              "31-60",
+              "60+"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "geoTrackingIntervalSec": {
+            "type": "number",
+            "example": 120
+          },
+          "autoblockThresholds": {
+            "$ref": "#/components/schemas/AutoblockThresholdsDto"
+          },
+          "kaspiEnabled": {
+            "type": "boolean",
+            "example": true
+          },
+          "trainingRequired": {
+            "type": "boolean",
+            "example": true
+          },
+          "trainingMinScore": {
+            "type": "number",
+            "example": 80
+          }
+        }
+      },
+      "CreateCompanyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "ТОО Дистрибьютор"
+          },
+          "bin": {
+            "type": "string",
+            "example": "123456789012"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "address": "г. Алматы, ул. Абая 1",
+              "phone": "+77001112233"
+            }
+          },
+          "admin": {
+            "$ref": "#/components/schemas/CreateCompanyAdminInlineDto"
+          },
+          "config": {
+            "$ref": "#/components/schemas/CreateCompanyConfigDto"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CompanyAdminItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true,
+            "example": "admin@company.kz"
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true,
+            "example": "Петров П.П."
+          },
+          "status": {
+            "type": "string",
+            "example": "active"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "fullName",
+          "status"
+        ]
+      },
+      "CompanyDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "name": {
+            "type": "string",
+            "example": "ТОО Дистрибьютор"
+          },
+          "bin": {
+            "type": "string",
+            "nullable": true,
+            "example": "123456789012"
+          },
+          "details": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "example": {
+              "address": "г. Алматы, ул. Абая 1",
+              "phone": "+77001112233"
+            }
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended",
+              "closed"
+            ],
+            "example": "active"
+          },
+          "admins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyAdminItemDto"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "bin",
+          "details",
+          "status",
+          "admins",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CompanyListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "name": {
+            "type": "string",
+            "example": "ТОО Дистрибьютор"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended",
+              "closed"
+            ],
+            "example": "active"
+          },
+          "adminsCount": {
+            "type": "number",
+            "example": 2
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status",
+          "adminsCount"
+        ]
+      },
+      "InfinityPaginationCompanyListItemDtoResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CompanyListItemDto"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "UpdateCompanyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "ТОО Дистрибьютор"
+          },
+          "bin": {
+            "type": "string",
+            "example": "123456789012"
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "address": "г. Алматы, ул. Абая 1",
+              "phone": "+77001112233"
+            }
+          }
+        }
+      },
+      "ChangeCompanyStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended",
+              "closed"
+            ],
+            "example": "suspended"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Неоплата подписки"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "CreateCompanyAdminDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin2@company.kz"
+          },
+          "password": {
+            "type": "string",
+            "example": "secret123"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Сидоров С.С."
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "fullName"
+        ]
+      },
+      "ResetAdminPasswordDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string",
+            "example": "newSecret123"
+          }
+        },
+        "required": [
+          "password"
+        ]
+      },
+      "SuperadminCompanyConfigResponseDto": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "trainingRequired": true,
+              "trainingMinScore": 80
+            }
+          },
+          "operational": {
+            "type": "object",
+            "additionalProperties": true,
+            "example": {
+              "defaultPaymentTermDays": {
+                "value": 14,
+                "source": "override"
+              },
+              "agingRanges": {
+                "value": [
+                  "0-7",
+                  "8-14",
+                  "15-30",
+                  "31-60",
+                  "60+"
+                ],
+                "source": "standard"
+              },
+              "geoTrackingIntervalSec": {
+                "value": 120,
+                "source": "standard"
+              },
+              "autoblockThresholds": {
+                "value": {
+                  "debtMinor": "50000000",
+                  "overdueDays": 30
+                },
+                "source": "standard"
+              },
+              "kaspiEnabled": {
+                "value": true,
+                "source": "standard"
+              }
+            }
+          }
+        },
+        "required": [
+          "policy",
+          "operational"
+        ]
+      },
+      "UpdateConfigPolicyDto": {
+        "type": "object",
+        "properties": {
+          "trainingRequired": {
+            "type": "boolean",
+            "example": true
+          },
+          "trainingMinScore": {
+            "type": "number",
+            "example": 80
+          }
+        }
+      },
+      "UpdateConfigStandardDto": {
+        "type": "object",
+        "properties": {
+          "defaultPaymentTermDays": {
+            "type": "number",
+            "example": 14
+          },
+          "agingRanges": {
+            "example": [
+              "0-7",
+              "8-14",
+              "15-30",
+              "31-60",
+              "60+"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "geoTrackingIntervalSec": {
+            "type": "number",
+            "example": 120
+          },
+          "autoblockThresholds": {
+            "$ref": "#/components/schemas/AutoblockThresholdsDto"
+          },
+          "kaspiEnabled": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "FileType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "cbcfa8b8-3a25-4adb-a9c6-e325f0d0f3ae"
+          },
+          "path": {
+            "type": "string",
+            "example": "https://example.com/path/to/file.jpg"
+          }
+        },
+        "required": [
+          "id",
+          "path"
+        ]
+      },
+      "FileResponseDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "$ref": "#/components/schemas/FileType"
+          }
+        },
+        "required": [
+          "file"
+        ]
+      },
+      "TradePoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "name": {
+            "type": "string",
+            "example": "Магазин №1"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "ул. Сатпаева 5"
+          },
+          "region": {
+            "type": "string",
+            "nullable": true,
+            "example": "Алматы"
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true,
+            "example": 43.24
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true,
+            "example": 76.95
+          },
+          "contact": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "example": {
+              "name": "Асан",
+              "phone": "+77051234567"
+            }
+          },
+          "salesRepId": {
+            "type": "string",
+            "nullable": true
+          },
+          "supervisorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "checklistId": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkupFrequencyDays": {
+            "type": "number",
+            "nullable": true,
+            "example": 7
+          },
+          "defaultPaymentTermDays": {
+            "type": "number",
+            "nullable": true,
+            "example": 14
+          },
+          "pointStatus": {
+            "type": "string",
+            "enum": [
+              "new",
+              "active",
+              "suspended",
+              "archived"
+            ],
+            "example": "new"
+          },
+          "salesBlocked": {
+            "type": "boolean",
+            "example": false
+          },
+          "blockReason": {
+            "type": "string",
+            "enum": [
+              "auto_debt",
+              "auto_overdue",
+              "auto_limit",
+              "manual"
+            ],
+            "nullable": true,
+            "example": "manual"
+          },
+          "creditLimitMinor": {
+            "type": "string",
+            "nullable": true,
+            "example": "50000000"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "name",
+          "pointStatus",
+          "salesBlocked",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InfinityPaginationTradePointResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TradePoint"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "TradePointContactDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Асан"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+77051234567"
+          }
+        }
+      },
+      "CheckupDto": {
+        "type": "object",
+        "properties": {
+          "checklistId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "frequencyDays": {
+            "type": "number",
+            "example": 7
+          }
+        }
+      },
+      "CreateTradePointDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Магазин №2"
+          },
+          "address": {
+            "type": "string",
+            "example": "ул. Сатпаева 5"
+          },
+          "region": {
+            "type": "string",
+            "example": "Алматы"
+          },
+          "lat": {
+            "type": "number",
+            "example": 43.24
+          },
+          "lng": {
+            "type": "number",
+            "example": 76.95
+          },
+          "contact": {
+            "$ref": "#/components/schemas/TradePointContactDto"
+          },
+          "salesRepId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "supervisorId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7b"
+          },
+          "defaultPaymentTermDays": {
+            "type": "number",
+            "example": 14
+          },
+          "checkup": {
+            "$ref": "#/components/schemas/CheckupDto"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateTradePointDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Магазин №2"
+          },
+          "address": {
+            "type": "string",
+            "example": "ул. Сатпаева 5"
+          },
+          "region": {
+            "type": "string",
+            "example": "Алматы"
+          },
+          "lat": {
+            "type": "number",
+            "example": 43.24
+          },
+          "lng": {
+            "type": "number",
+            "example": 76.95
+          },
+          "contact": {
+            "$ref": "#/components/schemas/TradePointContactDto"
+          },
+          "salesRepId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "supervisorId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7b"
+          },
+          "defaultPaymentTermDays": {
+            "type": "number",
+            "example": 14
+          },
+          "checkup": {
+            "$ref": "#/components/schemas/CheckupDto"
+          }
+        }
+      },
+      "BlockPointDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Превышен лимит, блокировка по решению администратора"
+          }
+        }
+      },
+      "UnblockPointDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Долг погашен, снятие блокировки"
+          }
+        }
+      },
+      "PatchLimitDto": {
+        "type": "object",
+        "properties": {
+          "creditLimitMinor": {
+            "type": "string",
+            "example": "50000000"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Повышение лимита по согласованию"
+          }
+        },
+        "required": [
+          "creditLimitMinor"
+        ]
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "name": {
+            "type": "string",
+            "example": "Вода питьевая 5л"
+          },
+          "priceMinor": {
+            "type": "string",
+            "example": "25000"
+          },
+          "multiplicityUnits": {
+            "type": "number",
+            "example": 1
+          },
+          "unit": {
+            "type": "string",
+            "nullable": true,
+            "example": "шт"
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "example": "SKU-001"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": false
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "name",
+          "priceMinor",
+          "multiplicityUnits",
+          "archived",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InfinityPaginationProductResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "CreateProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Вода питьевая 5л"
+          },
+          "priceMinor": {
+            "type": "string",
+            "example": "25000",
+            "description": "Цена товара в тиынах (minor units), строкой"
+          },
+          "multiplicityUnits": {
+            "type": "number",
+            "example": 1,
+            "description": "Кратность продажи, мин. 1"
+          },
+          "unit": {
+            "type": "string",
+            "example": "шт"
+          },
+          "sku": {
+            "type": "string",
+            "example": "SKU-001"
+          }
+        },
+        "required": [
+          "name",
+          "priceMinor"
+        ]
+      },
+      "UpdateProductDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Вода питьевая 5л"
+          },
+          "priceMinor": {
+            "type": "string",
+            "example": "25000",
+            "description": "Цена в тиынах (minor units), строкой"
+          },
+          "multiplicityUnits": {
+            "type": "number",
+            "example": 1
+          },
+          "unit": {
+            "type": "string",
+            "example": "шт"
+          },
+          "sku": {
+            "type": "string",
+            "example": "SKU-001"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": true,
+            "description": "true → архивировать (soft-delete); false → восстановить из архива"
+          }
+        }
+      },
+      "Counterparty": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "name": {
+            "type": "string",
+            "example": "ТОО Ромашка"
+          },
+          "bin": {
+            "type": "string",
+            "nullable": true,
+            "example": "123456789012"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true,
+            "example": "+77001234567"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "г. Алматы, ул. Абая 1"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Постоянный клиент"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": false
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "name",
+          "archived",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InfinityPaginationCounterpartyResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Counterparty"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "CreateCounterpartyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "ТОО Ромашка"
+          },
+          "bin": {
+            "type": "string",
+            "example": "123456789012"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+77001234567"
+          },
+          "address": {
+            "type": "string",
+            "example": "г. Алматы, ул. Абая 1"
+          },
+          "note": {
+            "type": "string",
+            "example": "Постоянный клиент"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateCounterpartyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "ТОО Ромашка"
+          },
+          "bin": {
+            "type": "string",
+            "example": "123456789012"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+77001234567"
+          },
+          "address": {
+            "type": "string",
+            "example": "г. Алматы, ул. Абая 1"
+          },
+          "note": {
+            "type": "string",
+            "example": "Постоянный клиент"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": true,
+            "description": "true → архивировать (soft-delete); false → восстановить из архива"
+          }
+        }
+      },
+      "Warehouse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "name": {
+            "type": "string",
+            "example": "Склад №1 (центральный)"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "example": "ул. Промышленная 10, г. Алматы"
+          },
+          "region": {
+            "type": "string",
+            "nullable": true,
+            "example": "Алматы"
+          },
+          "lat": {
+            "type": "number",
+            "nullable": true,
+            "example": 43.24
+          },
+          "lng": {
+            "type": "number",
+            "nullable": true,
+            "example": 76.95
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "example": "Основной склад компании"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": false
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "name",
+          "archived",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InfinityPaginationWarehouseResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warehouse"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "WarehouseStockReconciliationItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "name": {
+            "type": "string",
+            "example": "Кола 1л"
+          },
+          "received": {
+            "type": "string",
+            "example": "1000"
+          },
+          "issuedToRep": {
+            "type": "string",
+            "example": "100"
+          },
+          "shipped": {
+            "type": "string",
+            "example": "0"
+          },
+          "expected": {
+            "type": "string",
+            "example": "900"
+          },
+          "actual": {
+            "type": "string",
+            "example": "900"
+          },
+          "mismatch": {
+            "type": "string",
+            "example": "0"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "received",
+          "issuedToRep",
+          "shipped",
+          "expected",
+          "actual",
+          "mismatch"
+        ]
+      },
+      "WarehouseStockReconciliation": {
+        "type": "object",
+        "properties": {
+          "warehouseId": {
+            "type": "string",
+            "example": "01890003-0001-7000-8000-000000000001"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarehouseStockReconciliationItem"
+            }
+          },
+          "hasMismatch": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "warehouseId",
+          "items",
+          "hasMismatch"
+        ]
+      },
+      "WarehouseMovement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "warehouseId": {
+            "type": "string",
+            "example": "01890003-0001-7000-8000-000000000001"
+          },
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "issue_to_rep",
+              "shipment",
+              "receipt",
+              "correction"
+            ],
+            "example": "receipt"
+          },
+          "qtyMinor": {
+            "type": "string",
+            "example": "1000"
+          },
+          "deltaMinor": {
+            "type": "string",
+            "example": "1000"
+          },
+          "docType": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "docId": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "warehouseId",
+          "productId",
+          "type",
+          "qtyMinor",
+          "deltaMinor",
+          "createdAt"
+        ]
+      },
+      "InfinityPaginationWarehouseMovementResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarehouseMovement"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "CreateWarehouseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Склад №1 (центральный)"
+          },
+          "address": {
+            "type": "string",
+            "example": "ул. Промышленная 10, г. Алматы"
+          },
+          "region": {
+            "type": "string",
+            "example": "Алматы"
+          },
+          "lat": {
+            "type": "number",
+            "example": 43.24
+          },
+          "lng": {
+            "type": "number",
+            "example": 76.95
+          },
+          "note": {
+            "type": "string",
+            "example": "Основной склад компании"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "UpdateWarehouseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Склад №1 (центральный)"
+          },
+          "address": {
+            "type": "string",
+            "example": "ул. Промышленная 10, г. Алматы"
+          },
+          "region": {
+            "type": "string",
+            "example": "Алматы"
+          },
+          "lat": {
+            "type": "number",
+            "example": 43.24
+          },
+          "lng": {
+            "type": "number",
+            "example": 76.95
+          },
+          "note": {
+            "type": "string",
+            "example": "Основной склад компании"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": true,
+            "description": "true → архивировать (soft-delete); false → восстановить из архива"
+          }
+        }
+      },
+      "WarehouseItemDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "qtyMinor": {
+            "type": "string",
+            "example": "1000",
+            "description": "Количество в минимальных единицах, неотрицательное целое строкой"
+          }
+        },
+        "required": [
+          "productId",
+          "qtyMinor"
+        ]
+      },
+      "ReceiptWarehouseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarehouseItemDto"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "example": "Расхождение при приёмке по накладной"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "IssueWarehouseDto": {
+        "type": "object",
+        "properties": {
+          "salesRepId": {
+            "type": "string",
+            "example": "01890005-0002-7000-8000-000000000001"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarehouseItemDto"
+            }
+          }
+        },
+        "required": [
+          "salesRepId",
+          "items"
+        ]
+      },
+      "CorrectWarehouseStockDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "deltaMinor": {
+            "type": "string",
+            "example": "-5",
+            "description": "Знаковая дельта складского остатка в минимальных единицах строкой (может быть отрицательной)"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Расхождение по результатам пересчёта на складе"
+          }
+        },
+        "required": [
+          "productId",
+          "deltaMinor"
+        ]
+      },
+      "VanRepInventorySummary": {
+        "type": "object",
+        "properties": {
+          "salesRepId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "onHandMinor": {
+            "type": "string",
+            "example": "300"
+          },
+          "toReturnMinor": {
+            "type": "string",
+            "example": "0"
+          },
+          "positions": {
+            "type": "number",
+            "example": 3
+          }
+        },
+        "required": [
+          "salesRepId",
+          "onHandMinor",
+          "toReturnMinor",
+          "positions"
+        ]
+      },
+      "InfinityPaginationVanRepInventorySummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VanRepInventorySummary"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "VanReconciliationItem": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "name": {
+            "type": "string",
+            "example": "Кола 1л"
+          },
+          "loaded": {
+            "type": "string",
+            "example": "100"
+          },
+          "sold": {
+            "type": "string",
+            "example": "60"
+          },
+          "delivered": {
+            "type": "string",
+            "example": "10"
+          },
+          "returned": {
+            "type": "string",
+            "example": "6"
+          },
+          "handedOver": {
+            "type": "string",
+            "example": "30"
+          },
+          "expected": {
+            "type": "string",
+            "example": "6"
+          },
+          "actual": {
+            "type": "string",
+            "example": "6"
+          },
+          "mismatch": {
+            "type": "string",
+            "example": "0"
+          },
+          "toReturn": {
+            "type": "string",
+            "example": "6"
+          }
+        },
+        "required": [
+          "productId",
+          "name",
+          "loaded",
+          "sold",
+          "delivered",
+          "returned",
+          "handedOver",
+          "expected",
+          "actual",
+          "mismatch",
+          "toReturn"
+        ]
+      },
+      "VanReconciliation": {
+        "type": "object",
+        "properties": {
+          "salesRepId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VanReconciliationItem"
+            }
+          },
+          "hasMismatch": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "salesRepId",
+          "items",
+          "hasMismatch"
+        ]
+      },
+      "VanItemDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "qtyMinor": {
+            "type": "string",
+            "example": "100",
+            "description": "Количество в минимальных единицах, неотрицательное целое строкой"
+          }
+        },
+        "required": [
+          "productId",
+          "qtyMinor"
+        ]
+      },
+      "VanItemsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VanItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "CorrectVanInventoryDto": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "example": "01890001-0001-7000-8000-000000000001"
+          },
+          "deltaMinor": {
+            "type": "string",
+            "example": "-5",
+            "description": "Знаковая дельта остатка в минимальных единицах строкой (может быть отрицательной)"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Расхождение по результатам пересчёта на складе"
+          }
+        },
+        "required": [
+          "productId",
+          "deltaMinor"
+        ]
+      },
+      "ChecklistField": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "yes_no",
+              "select",
+              "number",
+              "comment"
+            ],
+            "example": "yes_no"
+          },
+          "label": {
+            "type": "string",
+            "example": "Витрина чистая?"
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          },
+          "options": {
+            "example": [
+              "Да",
+              "Нет",
+              "Частично"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "required"
+        ]
+      },
+      "ChecklistVersion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "checklistId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7d"
+          },
+          "versionNumber": {
+            "type": "number",
+            "example": 1
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistField"
+            }
+          },
+          "photoTypes": {
+            "example": [
+              "storefront",
+              "shelf"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "checklistId",
+          "versionNumber",
+          "fields",
+          "photoTypes",
+          "createdAt"
+        ]
+      },
+      "Checklist": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7c"
+          },
+          "title": {
+            "type": "string",
+            "example": "Стандартный чекап"
+          },
+          "assignmentScope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "group",
+              "point",
+              "visitType"
+            ],
+            "example": "all"
+          },
+          "assignmentRefId": {
+            "type": "string",
+            "nullable": true,
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7e"
+          },
+          "frequencyDays": {
+            "type": "number",
+            "nullable": true,
+            "example": 7
+          },
+          "currentVersionId": {
+            "type": "string",
+            "nullable": true,
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7f"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": false
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "currentVersion": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChecklistVersion"
+              }
+            ]
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistVersion"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "companyId",
+          "title",
+          "assignmentScope",
+          "archived",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "InfinityPaginationChecklistResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Checklist"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "ChecklistFieldDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "yes_no",
+              "select",
+              "number",
+              "comment"
+            ],
+            "example": "yes_no"
+          },
+          "label": {
+            "type": "string",
+            "example": "Витрина чистая?"
+          },
+          "required": {
+            "type": "boolean",
+            "example": true
+          },
+          "options": {
+            "example": [
+              "Да",
+              "Нет",
+              "Частично"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "label",
+          "required"
+        ]
+      },
+      "ChecklistAssignmentDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "group",
+              "point",
+              "visitType"
+            ],
+            "example": "all"
+          },
+          "refId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7e"
+          }
+        },
+        "required": [
+          "scope"
+        ]
+      },
+      "CreateChecklistDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Стандартный чекап"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistFieldDto"
+            }
+          },
+          "photoTypes": {
+            "example": [
+              "storefront",
+              "shelf"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "assignment": {
+            "$ref": "#/components/schemas/ChecklistAssignmentDto"
+          },
+          "frequencyDays": {
+            "type": "number",
+            "example": 7,
+            "description": "Частота чекапа: 0/1 = каждый визит; N = раз в N дней"
+          }
+        },
+        "required": [
+          "title",
+          "fields",
+          "assignment"
+        ]
+      },
+      "AddChecklistVersionDto": {
+        "type": "object",
+        "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChecklistFieldDto"
+            }
+          },
+          "photoTypes": {
+            "example": [
+              "storefront",
+              "shelf"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "fields"
+        ]
+      },
+      "UpdateChecklistDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "example": "Стандартный чекап (2025)"
+          },
+          "assignment": {
+            "$ref": "#/components/schemas/ChecklistAssignmentDto"
+          },
+          "frequencyDays": {
+            "type": "number",
+            "example": 14,
+            "description": "Частота чекапа: 0/1 = каждый визит; N = раз в N дней"
+          },
+          "archived": {
+            "type": "boolean",
+            "example": true,
+            "description": "true → архивировать (soft-delete); false → восстановить из архива"
+          }
+        }
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "example": "admin"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "name": {
+            "type": "string",
+            "example": "active"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "example": "john.doe@example.com"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+77011234567"
+          },
+          "companyId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "iin": {
+            "type": "string",
+            "example": "990101300123"
+          },
+          "provider": {
+            "type": "string",
+            "example": "email"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "John"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "Doe"
+          },
+          "photo": {
+            "$ref": "#/components/schemas/FileType"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "phone",
+          "companyId",
+          "iin",
+          "provider",
+          "firstName",
+          "lastName",
+          "photo",
+          "role",
+          "status",
+          "createdAt",
+          "updatedAt",
+          "deletedAt"
+        ]
+      },
+      "InfinityPaginationUserResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "CreateAdminUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "supervisor",
+              "warehouse",
+              "sales_rep"
+            ],
+            "example": "sales_rep"
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Иванов Иван Иванович"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+77011234567"
+          },
+          "email": {
+            "type": "string",
+            "example": "manager@company.kz"
+          },
+          "iin": {
+            "type": "string",
+            "example": "990101300123"
+          },
+          "supervisorId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7b"
+          },
+          "pointIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "role",
+          "fullName"
+        ]
+      },
+      "UpdateAdminUserDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "supervisor",
+              "warehouse",
+              "sales_rep"
+            ]
+          },
+          "fullName": {
+            "type": "string",
+            "example": "Иванов Иван Иванович"
+          },
+          "email": {
+            "type": "string",
+            "example": "manager@company.kz"
+          },
+          "phone": {
+            "type": "string",
+            "example": "+77011234567"
+          },
+          "iin": {
+            "type": "string",
+            "example": "990101300123"
+          }
+        }
+      },
+      "ReasonDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "example": "Сотрудник уволен"
+          }
+        }
+      },
+      "SetAssignmentsDto": {
+        "type": "object",
+        "properties": {
+          "supervisedRepIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warehouseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AuthPhoneLoginDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "+77011234567"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "password"
+        ]
+      },
+      "LoginResponseDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "tokenExpires": {
+            "type": "number"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "token",
+          "refreshToken",
+          "tokenExpires",
+          "user"
+        ]
+      },
+      "AuthCheckPhoneDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "+77011234567"
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "CheckPhoneResponseDto": {
+        "type": "object",
+        "properties": {
+          "invited": {
+            "type": "boolean",
+            "example": true
+          },
+          "passwordSet": {
+            "type": "boolean",
+            "example": false
+          },
+          "fullName": {
+            "type": "object",
+            "example": "Иванов И.И.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "invited",
+          "passwordSet",
+          "fullName"
+        ]
+      },
+      "AuthFirstLoginDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "example": "+77011234567"
+          },
+          "password": {
+            "type": "string"
+          },
+          "passwordConfirm": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "password",
+          "passwordConfirm"
+        ]
+      },
+      "AuthRefreshDto": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "RefreshResponseDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "tokenExpires": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "token",
+          "refreshToken",
+          "tokenExpires"
+        ]
+      },
+      "AuthEmailLoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "test1@example.com"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AuthForgotPasswordDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "test1@example.com"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "AuthResetPasswordDto": {
+        "type": "object",
+        "properties": {
+          "password": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "hash"
+        ]
+      },
+      "AuthUpdateProfileDto": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string",
+            "example": "Пётр"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "Петров"
+          }
+        }
+      },
+      "CashRepSummary": {
+        "type": "object",
+        "properties": {
+          "salesRepId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "cashMinor": {
+            "type": "string",
+            "example": "500000"
+          },
+          "toDepositMinor": {
+            "type": "string",
+            "example": "500000"
+          }
+        },
+        "required": [
+          "salesRepId",
+          "cashMinor",
+          "toDepositMinor"
+        ]
+      },
+      "InfinityPaginationCashRepSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashRepSummary"
+            }
+          },
+          "hasNextPage": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "data",
+          "hasNextPage"
+        ]
+      },
+      "CashReconciliation": {
+        "type": "object",
+        "properties": {
+          "salesRepId": {
+            "type": "string",
+            "example": "018f9c2e-7e6a-7c11-9b3e-2f1a4d5c6b7a"
+          },
+          "paymentIn": {
+            "type": "string",
+            "example": "700000"
+          },
+          "refundOut": {
+            "type": "string",
+            "example": "0"
+          },
+          "deposited": {
+            "type": "string",
+            "example": "200000"
+          },
+          "expected": {
+            "type": "string",
+            "example": "500000"
+          },
+          "actual": {
+            "type": "string",
+            "example": "500000"
+          },
+          "mismatch": {
+            "type": "string",
+            "example": "0"
+          }
+        },
+        "required": [
+          "salesRepId",
+          "paymentIn",
+          "refundOut",
+          "deposited",
+          "expected",
+          "actual",
+          "mismatch"
+        ]
+      },
+      "DepositCashDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "200000",
+            "description": "Сумма сдачи в кассу в тиынах, неотрицательное целое строкой"
+          }
+        },
+        "required": [
+          "amountMinor"
+        ]
+      },
+      "CorrectCashDto": {
+        "type": "object",
+        "properties": {
+          "deltaMinor": {
+            "type": "string",
+            "example": "-50000",
+            "description": "Знаковая дельта наличных в тиынах строкой (может быть отрицательной)"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Корректировка по итогам сверки кассы"
+          }
+        },
+        "required": [
+          "deltaMinor"
+        ]
+      },
+      "ReceivableReconciliation": {
+        "type": "object",
+        "properties": {
+          "tradePointId": {
+            "type": "string",
+            "example": "01890005-0003-7000-8000-000000000001"
+          },
+          "sale": {
+            "type": "string",
+            "example": "5000000"
+          },
+          "deliveredOrder": {
+            "type": "string",
+            "example": "0"
+          },
+          "returned": {
+            "type": "string",
+            "example": "0"
+          },
+          "payment": {
+            "type": "string",
+            "example": "0"
+          },
+          "expected": {
+            "type": "string",
+            "example": "5000000"
+          },
+          "actual": {
+            "type": "string",
+            "example": "5000000"
+          },
+          "mismatch": {
+            "type": "string",
+            "example": "0"
+          },
+          "hasMismatch": {
+            "type": "boolean",
+            "example": false
+          }
+        },
+        "required": [
+          "tradePointId",
+          "sale",
+          "deliveredOrder",
+          "returned",
+          "payment",
+          "expected",
+          "actual",
+          "mismatch",
+          "hasMismatch"
+        ]
+      },
+      "AdjustReceivableDto": {
+        "type": "object",
+        "properties": {
+          "amountMinor": {
+            "type": "string",
+            "example": "-1500000",
+            "description": "Знаковая дельта долга в тиынах строкой (может быть отрицательной)"
+          },
+          "reason": {
+            "type": "string",
+            "example": "Списание безнадёжного долга по решению администратора"
+          }
+        },
+        "required": [
+          "amountMinor"
+        ]
+      }
+    }
+  }
+}
