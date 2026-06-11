@@ -1,0 +1,238 @@
+import { useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { format } from 'date-fns';
+import { ru } from 'date-fns/locale';
+import {
+  Footprints,
+  ShoppingCart,
+  Undo2,
+  Coins,
+  RefreshCw,
+  PackageCheck,
+  Wallet,
+  Banknote,
+  Truck,
+  Trophy,
+  GraduationCap,
+} from 'lucide-react';
+import { ErrorState } from '@/components/feedback/ErrorState';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
+import { formatMinorToTenge } from '@/lib/money';
+import { formatDate } from '@/lib/date';
+import { useDashboard } from './queries';
+import { WidgetCard } from './widgets/WidgetCard';
+import { AgingChart } from './widgets/AgingChart';
+
+/** Сегодняшняя дата в ISO `yyyy-MM-dd` (для запроса и заголовка). */
+function todayIso(): string {
+  return format(new Date(), 'yyyy-MM-dd');
+}
+
+/** Средняя длительность визита: секунды → «Xм Yс» / «Xм» / «Yс». */
+function formatDuration(totalSec: number): string {
+  if (!totalSec || totalSec < 0) return '0с';
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  if (m === 0) return `${s}с`;
+  if (s === 0) return `${m}м`;
+  return `${m}м ${s}с`;
+}
+
+/** Сетка карточек-скелетонов на время загрузки. */
+function DashboardSkeleton() {
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="min-h-[7.5rem] space-y-3 rounded-lg border bg-card p-4">
+          <Skeleton className="h-4 w-2/5" />
+          <Skeleton className="h-7 w-3/5" />
+          <Skeleton className="h-3 w-4/5" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A2 — «Дашборд дня». Сетка виджет-карточек (адаптив 1→2→4) + aging-график.
+ * Каждый виджет кликабелен и ведёт в свой раздел. Дашборд виден всем 3 ролям;
+ * скоуп виджетов сужает бэкенд — здесь жёстких role-гардов нет (на моках — всё).
+ */
+export function DashboardPage() {
+  const navigate = useNavigate();
+  const date = useMemo(() => todayIso(), []);
+  const { data, isLoading, isError, error, refetch } = useDashboard(date);
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <h1 className="text-xl font-semibold sm:text-2xl">Дашборд дня</h1>
+        <p className="text-sm capitalize text-muted-foreground">
+          {data
+            ? format(new Date(data.date), 'd MMMM yyyy, EEEE', { locale: ru })
+            : formatDate(date)}
+        </p>
+      </div>
+
+      {isLoading ? (
+        <DashboardSkeleton />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => refetch()} />
+      ) : data ? (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Визиты */}
+            <WidgetCard
+              title="Визиты"
+              icon={Footprints}
+              value={`${data.visits.actual} / ${data.visits.planned}`}
+              hint={
+                <span>
+                  Фото {data.visits.withPhotoPct}% · ср. {formatDuration(data.visits.avgDurationSec)}{' '}
+                  · активных ТП {data.visits.activeReps}
+                </span>
+              }
+              onClick={() => navigate('/visits')}
+            />
+
+            {/* Продажи */}
+            <WidgetCard
+              title="Продажи"
+              icon={ShoppingCart}
+              value={formatMinorToTenge(data.sales.amountMinor)}
+              hint={`${data.sales.units} шт.`}
+              onClick={() => navigate('/documents')}
+            />
+
+            {/* Возвраты */}
+            <WidgetCard
+              title="Возвраты"
+              icon={Undo2}
+              value={formatMinorToTenge(data.returns.amountMinor)}
+              hint={`${data.returns.units} шт.`}
+              onClick={() => navigate('/documents')}
+            />
+
+            {/* Собрано наличных */}
+            <WidgetCard
+              title="Собрано наличных"
+              icon={Coins}
+              value={formatMinorToTenge(data.cashCollectedMinor)}
+              hint="за сегодня"
+              onClick={() => navigate('/cash')}
+            />
+
+            {/* Синхронизация */}
+            <WidgetCard
+              title="Синхронизация"
+              icon={RefreshCw}
+              value={data.sync.queued}
+              hint={
+                data.sync.errors > 0
+                  ? `в очереди · ошибок ${data.sync.errors}`
+                  : 'в очереди · ошибок нет'
+              }
+              alert={data.sync.errors > 0}
+              onClick={() => navigate('/sync')}
+            />
+
+            {/* Заказы к отгрузке */}
+            <WidgetCard
+              title="Заказы к отгрузке"
+              icon={PackageCheck}
+              value={
+                <span className="inline-flex items-center gap-2">
+                  {data.ordersToShip}
+                  {data.ordersToShip > 0 && (
+                    <Badge tone="info" className="text-xs">
+                      ждут
+                    </Badge>
+                  )}
+                </span>
+              }
+              hint="новые заказы"
+              onClick={() => navigate('/warehouses')}
+            />
+
+            {/* Дебиторка */}
+            <WidgetCard
+              title="Дебиторка"
+              icon={Wallet}
+              value={formatMinorToTenge(data.receivables.totalMinor)}
+              hint={
+                <span>
+                  Просрочено{' '}
+                  <span
+                    className={
+                      Number(BigInt(data.receivables.overdueMinor || '0')) > 0
+                        ? 'font-medium text-destructive'
+                        : undefined
+                    }
+                  >
+                    {formatMinorToTenge(data.receivables.overdueMinor)}
+                  </span>{' '}
+                  · должников {data.receivables.debtors}
+                </span>
+              }
+              onClick={() => navigate('/receivables')}
+            />
+
+            {/* Наличные у ТП к сдаче */}
+            <WidgetCard
+              title="Наличные у ТП"
+              icon={Banknote}
+              value={formatMinorToTenge(data.cashAtReps.totalMinor)}
+              hint={`не сдали ${data.cashAtReps.notDepositedReps} ТП`}
+              onClick={() => navigate('/cash')}
+            />
+
+            {/* Товар у ТП */}
+            <WidgetCard
+              title="Товар у ТП"
+              icon={Truck}
+              value={formatMinorToTenge(data.vanGoods.totalMinor)}
+              hint={
+                <span>
+                  К возврату {formatMinorToTenge(data.vanGoods.toReturnMinor)}
+                  {data.vanGoods.reconMismatches > 0 && (
+                    <span className="font-medium text-destructive">
+                      {' '}
+                      · расхождений {data.vanGoods.reconMismatches}
+                    </span>
+                  )}
+                </span>
+              }
+              alert={data.vanGoods.reconMismatches > 0}
+              onClick={() => navigate('/van-inventory')}
+            />
+
+            {/* Лидер дня */}
+            <WidgetCard
+              title="Лидер дня"
+              icon={Trophy}
+              value={
+                <span className="text-lg font-semibold">{data.leaderOfDay.fullName}</span>
+              }
+              hint={`продажи ${formatMinorToTenge(data.leaderOfDay.salesMinor)}`}
+              onClick={() => navigate('/employees')}
+            />
+
+            {/* Не прошли обучение */}
+            <WidgetCard
+              title="Не прошли обучение"
+              icon={GraduationCap}
+              value={data.trainingNotPassed}
+              hint="сотрудников"
+              alert={data.trainingNotPassed > 0}
+              onClick={() => navigate('/employees')}
+            />
+          </div>
+
+          {/* Aging-распределение дебиторки */}
+          <AgingChart aging={data.receivables.aging} />
+        </>
+      ) : null}
+    </div>
+  );
+}

@@ -33,6 +33,8 @@ import {
 } from './queries';
 import { buildUserNameMap, getContact, hasCoords } from './lib';
 import { LimitDialog } from './dialogs/LimitDialog';
+import { PointVisitsTab } from '@/features/visits/components/PointVisitsTab';
+import { PointPhotosTab } from '@/features/visits/components/PointPhotosTab';
 
 /** Строка «метка: значение» в карточке реквизитов. */
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -230,10 +232,10 @@ export function PointDetailPage() {
           <TabsTrigger value="receivables">Дебиторка</TabsTrigger>
         </TabsList>
         <TabsContent value="visits">
-          <ComingSoon title="Визиты точки" description="Лента визитов появится с подключением поля (Wave 3)." />
+          <PointVisitsTab pointId={point.id} />
         </TabsContent>
         <TabsContent value="photos">
-          <ComingSoon title="Фото точки" description="Фото-лента появится с подключением поля (Wave 3)." />
+          <PointPhotosTab pointId={point.id} />
         </TabsContent>
         <TabsContent value="documents">
           <ComingSoon title="Документы точки" description="Документы появятся с подключением поля (Wave 3)." />
