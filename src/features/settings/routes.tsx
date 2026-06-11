@@ -1,11 +1,15 @@
 import { lazy, Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-import { ComingSoon } from '@/components/feedback/ComingSoon';
 
 /** Ленивая страница A26 «Справочники» (товары + контрагенты). */
 const CatalogPage = lazy(() =>
   import('./catalog/CatalogPage').then((m) => ({ default: m.CatalogPage })),
+);
+
+/** Ленивая страница A29 «Системные настройки» (admin-only). */
+const SettingsPage = lazy(() =>
+  import('./SettingsPage').then((m) => ({ default: m.SettingsPage })),
 );
 
 /** Фолбэк ленивой загрузки страницы раздела. */
@@ -22,7 +26,7 @@ function RouteFallback() {
   );
 }
 
-/** Роуты раздела «Настройки: справочники, чек-листы, система». */
+/** Роуты раздела «Настройки: справочники, система». Чек-листы (A27) — отдельный feature-роут. */
 export const settingsRoutes: RouteObject[] = [
   {
     path: 'catalog',
@@ -32,7 +36,12 @@ export const settingsRoutes: RouteObject[] = [
       </Suspense>
     ),
   },
-  { path: 'checklists', element: <ComingSoon title="A27 · Чек-листы" /> },
-  { path: 'checklists/:id', element: <ComingSoon title="A27 · Конструктор чекапа" /> },
-  { path: 'settings', element: <ComingSoon title="A29 · Системные настройки" /> },
+  {
+    path: 'settings',
+    element: (
+      <Suspense fallback={<RouteFallback />}>
+        <SettingsPage />
+      </Suspense>
+    ),
+  },
 ];

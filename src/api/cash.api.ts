@@ -2,14 +2,71 @@ import { http } from './http';
 import { CASH, cashByRep, cashDeposit, cashCorrect } from './endpoints';
 import type { ListParams, Paginated } from './types';
 
-/** Тонкий API-слой раздела «Наличные у ТП» (A23). Детальные DTO — за фич-сессиями. */
+/* ─────────────────────────── Доменные типы A23 «Наличные у ТП» ───────────────────────────
+ * Источник: endpoints_admin.md §8 + живой бэкенд (см. шапку фич-сессии).
+ * Деньги — СТРОКОЙ в minor-единицах (тиынах), план §10.3. Типизация толерантная
+ * ([k:string]: unknown) — бэкенд может вернуть доп-поля.
+ */
+
+/** Строка списка наличных: остаток у ТП + сумма к сдаче. ИМЯ ТП бэкенд НЕ отдаёт. */
+export interface CashAccount {
+  salesRepId: string;
+  /** Текущая наличность у ТП (minor-строка). */
+  cashMinor: string;
+  /** Сколько ТП должен сдать (minor-строка). */
+  toDepositMinor: string;
+  [k: string]: unknown;
+}
+
+/**
+ * Сверка по одному счёту ТП (GET /cash/:repId). Формула:
+ * payment_in − refund_out − deposited = expected; actual — факт; mismatch — расхождение.
+ * Все поля — minor-строки. БЕЗ массива движений (бэкенд не отдаёт).
+ */
+export interface CashReconciliation {
+  salesRepId: string;
+  /** Принято платежей (minor). */
+  paymentIn: string;
+  /** Выдано возвратов (minor). */
+  refundOut: string;
+  /** Сдано инкассацией (minor). */
+  deposited: string;
+  /** Ожидаемый остаток = paymentIn − refundOut − deposited (minor). */
+  expected: string;
+  /** Фактический остаток (minor). */
+  actual: string;
+  /** Расхождение expected − actual (minor); ≠'0' → требует внимания. */
+  mismatch: string;
+  [k: string]: unknown;
+}
+
+/** Тело инкассации: положительная сумма к сдаче (minor-строка). */
+export interface CashDepositDto {
+  amountMinor: string;
+}
+
+/**
+ * Тело корректировки наличных (ОПАСНОЕ, account-level — без productId):
+ * `deltaMinor` — ЗНАКОВАЯ minor-строка (+ увеличивает, − уменьшает); `reason` обязателен.
+ */
+export interface CashCorrectDto {
+  deltaMinor: string;
+  reason: string;
+}
+
+/**
+ * API-слой раздела «Наличные у ТП» (A23). Имена методов
+ * (list/getByRep/deposit/correct) стабильны. Весь раздел admin-only (бэкенд — 403).
+ */
 export const cashApi = {
   list: (params?: ListParams) =>
-    http.get<Paginated<unknown>>(CASH, { params }).then((r) => r.data),
-  getByRep: (repId: string, params?: ListParams) =>
-    http.get<unknown>(cashByRep(repId), { params }).then((r) => r.data),
-  deposit: (repId: string, dto: unknown) =>
-    http.post<unknown>(cashDeposit(repId), dto).then((r) => r.data),
-  correct: (repId: string, dto: unknown) =>
-    http.post<unknown>(cashCorrect(repId), dto).then((r) => r.data),
+    http.get<Paginated<CashAccount>>(CASH, { params }).then((r) => r.data),
+  getByRep: (repId: string) =>
+    http.get<CashReconciliation>(cashByRep(repId)).then((r) => r.data),
+  /** Инкассация: сдать наличные. 422 INSUFFICIENT_CASH при amount>cash. */
+  deposit: (repId: string, dto: CashDepositDto) =>
+    http.post<CashReconciliation>(cashDeposit(repId), dto).then((r) => r.data),
+  /** Корректировка (опасная): знаковая дельта + основание. 422 REASON_REQUIRED / INSUFFICIENT_CASH. */
+  correct: (repId: string, dto: CashCorrectDto) =>
+    http.post<CashReconciliation>(cashCorrect(repId), dto).then((r) => r.data),
 };

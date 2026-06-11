@@ -118,7 +118,7 @@ export interface RoleRef {
   name: Role;
 }
 
-/** Компания пользователя (приходит в login/me; имя — для шапки). */
+/** Компания пользователя (вложена в ответы /auth/login и /auth/me; имя — для шапки). */
 export interface Company {
   id: string;
   name: string;
@@ -128,21 +128,22 @@ export interface Company {
 /**
  * Профиль веб-пользователя Admin Web (admin/supervisor/warehouse).
  * РЕАЛЬНАЯ форма живого бэкенда (`/auth/login` и `/auth/me` идентичны):
- * приходят `companyId` (строка) + `firstName`/`lastName`; вложенного `company {name,status}`
- * и единого `fullName` бэкенд НЕ отдаёт (риск №2 плана) — поэтому они опциональны.
- * Имя компании из auth недоступно → в шапке используем бренд «Distributor».
+ * приходят `companyId` (строка) + `firstName`/`lastName` + вложенный
+ * `company {id,name,status}` (P1-фикс бэкенда — теперь company отдаётся в обоих ответах).
+ * `company` и `companyId` оставлены опциональными для защиты от старых/частичных ответов.
+ * Имя компании показываем в шапке рядом с брендом «Distributor».
  */
 export interface AdminUser {
   id: string;
   email: string;
   role: RoleRef;
-  /** Только id компании (name/status бэкенд в auth не отдаёт). */
+  /** Id компании (дублирует `company.id`; бэкенд отдаёт оба поля). */
   companyId?: string;
   firstName?: string;
   lastName?: string;
   /** Доки обещали единое поле — оставлено опциональным на случай его появления. */
   fullName?: string;
-  /** Вложенная компания — опциональна (в текущем бэкенде отсутствует). */
+  /** Вложенная компания {id,name,status} — приходит из /auth/login и /auth/me. */
   company?: Company;
   phone?: string;
   /** Статус пользователя: объект `{id,name}` (как в бэкенде) или строка. */

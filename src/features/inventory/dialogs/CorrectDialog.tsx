@@ -1,0 +1,213 @@
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { FieldError } from '@/components/ui/field-error';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { QtyInput } from '@/components/form/QtyInput';
+import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { parseApiError, toastApiError } from '@/lib/errors';
+import { formatQty } from '@/lib/qty';
+import { cn } from '@/lib/cn';
+import type { VanCorrectDto } from '@/api/vanInventory.api';
+import { useProductsLookup, useVanCorrect } from '../queries';
+import { toProductOptions, isPositiveQty } from '../lib';
+
+interface CorrectDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  repId: string;
+}
+
+type Sign = '+' | '-';
+
+/**
+ * A22 — диалог «Корректировка» (ОПАСНОЕ, admin). Один товар + ЗНАКОВАЯ дельта
+ * (тумблер +/− + модуль через QtyInput) → подтверждение с ОБЯЗАТЕЛЬНЫМ основанием
+ * (ConfirmDialog reasonRequired) → POST /van-inventory/:repId/correct.
+ * 422 REASON_REQUIRED / INSUFFICIENT_VAN_STOCK (если результат < 0).
+ */
+export function CorrectDialog({ open, onOpenChange, repId }: CorrectDialogProps) {
+  const products = useProductsLookup(open);
+  const productOptions = useMemo(() => toProductOptions(products.data?.data), [products.data]);
+  const mutation = useVanCorrect(repId);
+
+  const [productId, setProductId] = useState('');
+  const [sign, setSign] = useState<Sign>('+');
+  const [magnitude, setMagnitude] = useState('0');
+  const [submitted, setSubmitted] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setProductId('');
+      setSign('+');
+      setMagnitude('0');
+      setSubmitted(false);
+      setConfirmOpen(false);
+    }
+  }, [open]);
+
+  const busy = mutation.isPending;
+  const opt = useMemo(
+    () => productOptions.find((o) => o.id === productId),
+    [productOptions, productId],
+  );
+
+  const productError = submitted && !productId ? 'Выберите товар' : undefined;
+  const qtyError = submitted && !isPositiveQty(magnitude) ? 'Количество больше нуля' : undefined;
+  const valid = Boolean(productId) && isPositiveQty(magnitude);
+
+  /** Знаковая дельта строкой: '-' + модуль или модуль как есть. */
+  const deltaMinor = useMemo(
+    () => (sign === '-' ? `-${magnitude}` : magnitude),
+    [sign, magnitude],
+  );
+
+  function handleApply() {
+    setSubmitted(true);
+    if (!valid || busy) return;
+    setConfirmOpen(true);
+  }
+
+  async function handleConfirm(reason?: string) {
+    const dto: VanCorrectDto = { productId, deltaMinor, reason: (reason ?? '').trim() };
+    try {
+      await mutation.mutateAsync(dto);
+      toast.success('Остаток скорректирован');
+      setConfirmOpen(false);
+      onOpenChange(false);
+    } catch (err) {
+      const apiErr = parseApiError(err);
+      if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_VAN_STOCK') {
+        toast.error('Результат остатка отрицательный — уменьшите величину списания');
+        setConfirmOpen(false);
+        return;
+      }
+      if (apiErr.status === 422 && apiErr.code === 'REASON_REQUIRED') {
+        toast.error('Укажите основание корректировки');
+        return;
+      }
+      toastApiError(err);
+      setConfirmOpen(false);
+    }
+  }
+
+  return (
+    <>
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(v) => (busy ? undefined : onOpenChange(v))}
+        title="Корректировка остатка ТП"
+        description="Опасное действие: ручное изменение остатка у ТП. Требуется основание (журнал аудита)."
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+              Отмена
+            </Button>
+            <Button type="button" variant="destructive" onClick={handleApply} disabled={busy}>
+              Далее
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="corr-prod">Товар</Label>
+            <Select
+              value={productId || undefined}
+              onValueChange={setProductId}
+              disabled={busy || products.isLoading}
+            >
+              <SelectTrigger id="corr-prod" className="w-full" aria-invalid={Boolean(productError)}>
+                <SelectValue placeholder={products.isLoading ? 'Загрузка…' : 'Выберите товар'} />
+              </SelectTrigger>
+              <SelectContent>
+                {productOptions.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <FieldError message={productError} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Направление</Label>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant={sign === '+' ? 'default' : 'outline'}
+                className="flex-1"
+                onClick={() => setSign('+')}
+                disabled={busy}
+                aria-pressed={sign === '+'}
+              >
+                Добавить (+)
+              </Button>
+              <Button
+                type="button"
+                variant={sign === '-' ? 'destructive' : 'outline'}
+                className="flex-1"
+                onClick={() => setSign('-')}
+                disabled={busy}
+                aria-pressed={sign === '-'}
+              >
+                Списать (−)
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="corr-qty">
+              Величина{opt?.unit ? `, ${opt.unit}` : ''}
+            </Label>
+            <QtyInput
+              id="corr-qty"
+              value={magnitude}
+              onChange={setMagnitude}
+              disabled={busy}
+              error={qtyError}
+            />
+            <FieldError message={qtyError} />
+          </div>
+
+          {valid && (
+            <p
+              className={cn(
+                'text-sm font-medium tabular-nums',
+                sign === '-' ? 'text-destructive' : 'text-success',
+              )}
+            >
+              Дельта: {sign === '-' ? '−' : '+'}
+              {formatQty(magnitude, opt?.unit ? { unit: opt.unit } : undefined)}
+            </p>
+          )}
+        </div>
+      </ResponsiveDialog>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={(v) => !v && setConfirmOpen(false)}
+        title="Подтвердить корректировку остатка?"
+        description={`Будет применена дельта ${sign === '-' ? '−' : '+'}${formatQty(magnitude)} к остатку выбранного товара. Действие попадёт в журнал аудита.`}
+        confirmLabel="Скорректировать"
+        destructive
+        withReason
+        reasonRequired
+        reasonLabel="Основание"
+        reasonPlaceholder="Причина корректировки остатка"
+        loading={busy}
+        onConfirm={handleConfirm}
+      />
+    </>
+  );
+}

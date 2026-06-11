@@ -1,0 +1,198 @@
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { Plus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { FieldError } from '@/components/ui/field-error';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { QtyInput } from '@/components/form/QtyInput';
+import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
+import { parseApiError, toastApiError } from '@/lib/errors';
+import { isMultipleOf } from '@/lib/qty';
+import type { VanItemQtyDto } from '@/api/vanInventory.api';
+import { useProductsLookup, useVanHandover } from '../queries';
+import { toProductOptions, isPositiveQty } from '../lib';
+
+interface HandoverDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  repId: string;
+}
+
+interface LineItem {
+  uid: string;
+  productId: string;
+  qtyMinor: string;
+}
+
+let uidSeq = 0;
+const newLine = (): LineItem => ({ uid: `h${uidSeq++}`, productId: '', qtyMinor: '0' });
+
+/**
+ * A22 — диалог «Сдача на склад»: возврат товара ТП на склад. Список строк
+ * «товар + количество» (кратно упаковке). POST /van-inventory/:repId/handover.
+ * 422 INSUFFICIENT_VAN_STOCK — у ТП недостаточно остатка для сдачи.
+ */
+export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProps) {
+  const products = useProductsLookup(open);
+  const productOptions = useMemo(() => toProductOptions(products.data?.data), [products.data]);
+  const mutation = useVanHandover(repId);
+
+  const [lines, setLines] = useState<LineItem[]>([newLine()]);
+  const [submitted, setSubmitted] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setLines([newLine()]);
+      setSubmitted(false);
+    }
+  }, [open]);
+
+  const busy = mutation.isPending;
+  const optById = useMemo(
+    () => Object.fromEntries(productOptions.map((o) => [o.id, o])),
+    [productOptions],
+  );
+
+  function patchLine(uid: string, patch: Partial<LineItem>) {
+    setLines((prev) => prev.map((l) => (l.uid === uid ? { ...l, ...patch } : l)));
+  }
+  function removeLine(uid: string) {
+    setLines((prev) => (prev.length > 1 ? prev.filter((l) => l.uid !== uid) : prev));
+  }
+
+  function lineError(l: LineItem): string | undefined {
+    if (!submitted) return undefined;
+    if (!l.productId) return 'Выберите товар';
+    if (!isPositiveQty(l.qtyMinor)) return 'Количество больше нуля';
+    const mult = optById[l.productId]?.multipleOf ?? '1';
+    if (!isMultipleOf(l.qtyMinor, mult)) return `Кратно ${mult}`;
+    return undefined;
+  }
+
+  const hasDuplicates = useMemo(() => {
+    const ids = lines.map((l) => l.productId).filter(Boolean);
+    return new Set(ids).size !== ids.length;
+  }, [lines]);
+
+  async function handleSubmit() {
+    setSubmitted(true);
+    if (busy) return;
+    const invalid = lines.some((l) => lineError(l) !== undefined) || lines.every((l) => !l.productId);
+    if (invalid || hasDuplicates) return;
+
+    const items: VanItemQtyDto[] = lines
+      .filter((l) => l.productId && isPositiveQty(l.qtyMinor))
+      .map((l) => ({ productId: l.productId, qtyMinor: l.qtyMinor }));
+
+    try {
+      await mutation.mutateAsync({ items });
+      toast.success('Товар сдан на склад');
+      onOpenChange(false);
+    } catch (err) {
+      const apiErr = parseApiError(err);
+      if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_VAN_STOCK') {
+        toast.error('Недостаточно остатка у ТП для сдачи — уменьшите количество');
+        return;
+      }
+      toastApiError(err);
+    }
+  }
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(v) => (busy ? undefined : onOpenChange(v))}
+      title="Сдача товара на склад"
+      description="Возврат остатка ТП на склад. Нельзя сдать больше, чем есть у ТП."
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
+            Отмена
+          </Button>
+          <Button type="button" onClick={handleSubmit} loading={busy} disabled={busy}>
+            Сдать на склад
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {hasDuplicates && submitted && (
+          <FieldError message="Товар повторяется — объедините строки" />
+        )}
+
+        {lines.map((l) => {
+          const opt = l.productId ? optById[l.productId] : undefined;
+          return (
+            <div key={l.uid} className="space-y-2 rounded-lg border bg-card p-3">
+              <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <Label htmlFor={`ho-prod-${l.uid}`}>Товар</Label>
+                  <Select
+                    value={l.productId || undefined}
+                    onValueChange={(v) => patchLine(l.uid, { productId: v })}
+                    disabled={busy || products.isLoading}
+                  >
+                    <SelectTrigger id={`ho-prod-${l.uid}`} className="w-full">
+                      <SelectValue placeholder={products.isLoading ? 'Загрузка…' : 'Выберите товар'} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {productOptions.map((o) => (
+                        <SelectItem key={o.id} value={o.id}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => removeLine(l.uid)}
+                  disabled={busy || lines.length <= 1}
+                  aria-label="Удалить строку"
+                >
+                  <Trash2 />
+                </Button>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor={`ho-qty-${l.uid}`}>
+                  Количество{opt?.unit ? `, ${opt.unit}` : ''}
+                  {opt && opt.multipleOf !== '1' ? ` (кратно ${opt.multipleOf})` : ''}
+                </Label>
+                <QtyInput
+                  id={`ho-qty-${l.uid}`}
+                  value={l.qtyMinor}
+                  onChange={(qty) => patchLine(l.uid, { qtyMinor: qty })}
+                  multipleOf={opt?.multipleOf}
+                  disabled={busy}
+                  error={lineError(l)}
+                />
+                <FieldError message={lineError(l)} />
+              </div>
+            </div>
+          );
+        })}
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setLines((prev) => [...prev, newLine()])}
+          disabled={busy}
+        >
+          <Plus />
+          Добавить товар
+        </Button>
+      </div>
+    </ResponsiveDialog>
+  );
+}

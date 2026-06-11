@@ -1,8 +1,31 @@
+import { lazy, Suspense, type ReactNode } from 'react';
+import { Loader2 } from 'lucide-react';
 import type { RouteObject } from 'react-router-dom';
-import { ComingSoon } from '@/components/feedback/ComingSoon';
 
-/** Роуты раздела «Склады и остатки». Заглушки до подключения фич-сессией. */
+/* Ленивые реальные страницы раздела «Склады и остатки» (A21). */
+const WarehousesPage = lazy(() =>
+  import('./WarehousesPage').then((m) => ({ default: m.WarehousesPage })),
+);
+const WarehouseDetailPage = lazy(() =>
+  import('./WarehouseDetailPage').then((m) => ({ default: m.WarehouseDetailPage })),
+);
+
+/** Локальный фолбэк ленивой загрузки страницы раздела. */
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-live="polite">
+      <Loader2 className="size-6 animate-spin text-muted-foreground" />
+      <span className="sr-only">Загрузка…</span>
+    </div>
+  );
+}
+
+function lazyEl(node: ReactNode): ReactNode {
+  return <Suspense fallback={<RouteFallback />}>{node}</Suspense>;
+}
+
+/** Роуты раздела «Склады и остатки» (A21: список + карточка склада). */
 export const warehousesRoutes: RouteObject[] = [
-  { path: 'warehouses', element: <ComingSoon title="A21 · Склады и остатки" /> },
-  { path: 'warehouses/:id', element: <ComingSoon title="A21 · Карточка склада" /> },
+  { path: 'warehouses', element: lazyEl(<WarehousesPage />) },
+  { path: 'warehouses/:id', element: lazyEl(<WarehouseDetailPage />) },
 ];

@@ -24,12 +24,11 @@ export function useMe() {
   });
 
   // Синхронизируем профиль в стор (для шапки, скоупа меню и т.п.).
-  // /auth/me может не вернуть company (риск №2 плана) — сохраняем её из логина,
-  // чтобы не терять название компании в шапке и проверку статуса в guard.
+  // /auth/me отдаёт вложенный company {id,name,status} (как и /auth/login),
+  // поэтому пишем ответ как есть — название компании и статус для guard уже внутри.
   useEffect(() => {
     if (!query.data) return;
-    const prev = useAuthStore.getState().user;
-    setUser({ ...query.data, company: query.data.company ?? prev?.company });
+    setUser(query.data);
   }, [query.data, setUser]);
 
   return query;

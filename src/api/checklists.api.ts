@@ -2,14 +2,121 @@ import { http } from './http';
 import { CHECKLISTS, checklistById, checklistVersion } from './endpoints';
 import type { ListParams, Paginated } from './types';
 
-/** Тонкий API-слой раздела «Чек-листы» (A27). Детальные DTO — за фич-сессиями. */
+/* ─────────────────────────── Перечисления домена ─────────────────────────── */
+
+/**
+ * Тип вопроса чек-листа — РЕАЛЬНЫЙ контракт живого бэкенда.
+ *
+ * ВНИМАНИЕ: общий `ChecklistFieldType` в `@/api/types` содержит `single_choice`,
+ * чего на бэкенде НЕТ. Живой/контрактный тип — `select`. Поэтому здесь объявлен
+ * собственный, корректный union (план A27). Не импортируйте сломанный из types.ts.
+ */
+export type ChecklistFieldType = 'yes_no' | 'select' | 'number' | 'comment';
+
+/** Область назначения чек-листа (кому он применяется). */
+export type AssignmentScope = 'all' | 'group' | 'point' | 'visitType';
+
+/* ─────────────────────────── Сущности ─────────────────────────── */
+
+/**
+ * Вопрос версии чек-листа. Для `type === 'select'` поле `options` — непустой
+ * массив строк; для остальных типов оно отсутствует.
+ */
+export interface ChecklistField {
+  type: ChecklistFieldType;
+  label: string;
+  required: boolean;
+  options?: string[];
+}
+
+/** Иммутабельная версия чек-листа (контент: вопросы + типы фото). */
+export interface ChecklistVersion {
+  id: string;
+  companyId?: string;
+  checklistId?: string;
+  versionNumber: number;
+  fields: ChecklistField[];
+  photoTypes: string[];
+  createdAt?: string;
+}
+
+/**
+ * Карточка чек-листа (список и ответ create/version/patch).
+ * Заголовок (title/assignment/frequency) живёт в самой карточке; контент — в версии.
+ */
+export interface Checklist {
+  id: string;
+  companyId?: string;
+  title: string;
+  assignmentScope: AssignmentScope;
+  assignmentRefId: string | null;
+  frequencyDays: number;
+  currentVersionId: string;
+  archived: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  /** Развёрнутая текущая версия (приходит в списке и детали). */
+  currentVersion?: ChecklistVersion;
+  /** Полный список версий (приходит только в детали GET /checklists/:id). */
+  versions?: ChecklistVersion[];
+  [k: string]: unknown;
+}
+
+/* ─────────────────────────── DTO мутаций ─────────────────────────── */
+
+/** Назначение в теле create: scope + refId (null для `all`, UUID для остальных). */
+export interface Assignment {
+  scope: AssignmentScope;
+  refId: string | null;
+}
+
+/** Тело создания чек-листа (создаёт версию 1 атомарно). */
+export interface CreateChecklistDto {
+  title: string;
+  fields: ChecklistField[];
+  photoTypes: string[];
+  assignment: Assignment;
+  frequencyDays: number;
+}
+
+/** Тело создания НОВОЙ версии (title/assignment не трогаются). */
+export interface NewVersionDto {
+  fields: ChecklistField[];
+  photoTypes: string[];
+}
+
+/**
+ * Тело правки ЗАГОЛОВКА чек-листа (контент версии не меняется).
+ * Также archive/restore через `{ archived: true | false }`.
+ *
+ * ПРИМЕЧАНИЕ: на текущем бэкенде PATCH фактически меняет только
+ * `title` / `frequencyDays` / `archived`; `assignmentScope`/`assignmentRefId`
+ * в ответе не обновляются (см. отчёт A27 — backend gap).
+ */
+export interface UpdateChecklistDto {
+  title?: string;
+  assignmentScope?: AssignmentScope;
+  assignmentRefId?: string | null;
+  frequencyDays?: number;
+  archived?: boolean;
+}
+
+/** Параметры списка чек-листов (+ фильтр архива). */
+export interface ChecklistsListParams extends ListParams {
+  archived?: boolean;
+}
+
+/* ─────────────────────────── API-слой ─────────────────────────── */
+
+/** Типизированный API-слой раздела «Чек-листы» (A27). */
 export const checklistsApi = {
-  list: (params?: ListParams) =>
-    http.get<Paginated<unknown>>(CHECKLISTS, { params }).then((r) => r.data),
-  get: (id: string) => http.get<unknown>(checklistById(id)).then((r) => r.data),
-  create: (dto: unknown) => http.post<unknown>(CHECKLISTS, dto).then((r) => r.data),
-  update: (id: string, dto: unknown) =>
-    http.patch<unknown>(checklistById(id), dto).then((r) => r.data),
-  version: (id: string, dto?: unknown) =>
-    http.post<unknown>(checklistVersion(id), dto).then((r) => r.data),
+  list: (params?: ChecklistsListParams) =>
+    http.get<Paginated<Checklist>>(CHECKLISTS, { params }).then((r) => r.data),
+  get: (id: string) => http.get<Checklist>(checklistById(id)).then((r) => r.data),
+  create: (dto: CreateChecklistDto) =>
+    http.post<Checklist>(CHECKLISTS, dto).then((r) => r.data),
+  update: (id: string, dto: UpdateChecklistDto) =>
+    http.patch<Checklist>(checklistById(id), dto).then((r) => r.data),
+  version: (id: string, dto: NewVersionDto) =>
+    http.post<Checklist>(checklistVersion(id), dto).then((r) => r.data),
 };
