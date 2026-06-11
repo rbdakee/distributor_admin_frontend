@@ -23,3 +23,6 @@ coverage
 
 # build info
 *.tsbuildinfo
+
+# local handoffs / backend requests (not part of repo history)
+handoffs/
