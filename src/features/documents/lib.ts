@@ -1,0 +1,33 @@
+import type { DocType } from '@/api/types';
+import type { CashRefundMethod } from '@/api/cashRefunds.api';
+
+/* Хелперы раздела «Документы» (A13–A16): вкладки по типу документа и метки. */
+
+/** Вкладки ленты документов (значение `docType` → ru-метка). */
+export const DOC_TYPE_TABS: ReadonlyArray<{ value: DocType; label: string }> = [
+  { value: 'sale', label: 'Продажи' },
+  { value: 'order', label: 'Заказы' },
+  { value: 'delivery', label: 'Поставки' },
+  { value: 'return', label: 'Возвраты' },
+  { value: 'payment', label: 'Оплаты' },
+  { value: 'cash_handout', label: 'Выдачи наличных' },
+  { value: 'cash_refund_request', label: 'Денежные возвраты' },
+];
+
+/** ru-метка вкладки по типу документа. */
+export function docTypeTabLabel(type: DocType): string {
+  return DOC_TYPE_TABS.find((t) => t.value === type)?.label ?? type;
+}
+
+/** Способ выполнения денежного возврата → ru. */
+export function cashRefundMethodLabel(method: CashRefundMethod | null | undefined): string {
+  if (method === 'cash') return 'Наличными';
+  if (method === 'remote') return 'Переводом';
+  return '—';
+}
+
+/** Способы выполнения возврата для select. */
+export const CASH_REFUND_METHODS: ReadonlyArray<{ value: CashRefundMethod; label: string }> = [
+  { value: 'cash', label: 'Наличными' },
+  { value: 'remote', label: 'Переводом (Kaspi/банк)' },
+];

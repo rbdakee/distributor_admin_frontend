@@ -9,6 +9,8 @@ import { mapHandlers } from './map';
 import { shiftsHandlers } from './shifts';
 import { employeesHandlers } from './employees';
 import { trainingHandlers } from './training';
+import { syncHandlers } from './sync';
+import { auditHandlers } from './audit';
 
 /**
  * Сводный реестр MSW-хендлеров. Каждый домен владеет своим файлом — фич-сессии
@@ -29,4 +31,6 @@ export const handlers: RequestHandler[] = [
   ...shiftsHandlers,
   ...employeesHandlers,
   ...trainingHandlers,
+  ...syncHandlers,
+  ...auditHandlers,
 ];

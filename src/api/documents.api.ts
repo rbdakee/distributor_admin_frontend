@@ -5,15 +5,139 @@ import {
   documentCorrect,
   documentResend,
 } from './endpoints';
-import type { ListParams, Paginated } from './types';
+import type {
+  DocType,
+  ListParams,
+  OrderStatus,
+  Paginated,
+  PaymentMethod,
+  SyncStatus,
+} from './types';
 
-/** Тонкий API-слой раздела «Документы» (A13–A14). Детальные DTO — за фич-сессиями. */
+/* ─────────────────────────── Документы и заказы (A13–A14) ───────────────────────────
+ * Источник форм — endpoints_admin.md §6. Контракт полностью задаёт только карточку
+ * продажи (sale); формы списка и карточки-заказа выведены по аналогии (см. CONTRACT GAPS
+ * в хендоффе фич-сессии). Все *Minor — СТРОКИ minor-единиц (план §10.3). Ссылки на
+ * ТП/точку приходят уже резолвленными во вложенные {id,fullName}/{id,name} (P2-конвенция).
+ * Типизация толерантная ([k:string]: unknown) — бэкенд может вернуть доп-поля.
+ */
+
+/** Ссылка на ТП {id, fullName} (вложена рядом со ссылкой). */
+export interface SalesRepRef {
+  id: string;
+  fullName: string;
+}
+
+/** Ссылка на точку {id, name} (вложена рядом со ссылкой). */
+export interface PointRef {
+  id: string;
+  name: string;
+}
+
+/**
+ * Позиция документа (строка товара). `qty`/`priceMinor`/`sumMinor` — minor-строки.
+ * Для заказа дополнительно приходят отгруженное/оставшееся количество (частичная отгрузка).
+ */
+export interface DocItem {
+  productId: string;
+  name: string;
+  qty: string;
+  priceMinor: string;
+  sumMinor: string;
+  /** Уже отгружено (только для заказа; иначе отсутствует). */
+  shippedQty?: string;
+  /** Осталось отгрузить (только для заказа; иначе отсутствует). */
+  remainingQty?: string;
+  [k: string]: unknown;
+}
+
+/** Запись истории статусов документа (хронология синхронизации/доставки). */
+export interface StatusHistoryEntry {
+  status: string;
+  at: string;
+  [k: string]: unknown;
+}
+
+/** Подпись на документе: присутствует/«без подписи» + опц. ссылка на изображение. */
+export interface Signature {
+  present: boolean;
+  url?: string | null;
+}
+
+/** Фото, приложенное к документу. */
+export interface DocPhoto {
+  url: string;
+  takenAt?: string;
+  [k: string]: unknown;
+}
+
+/** Элемент ленты документов (GET /documents). */
+export interface DocumentListItem {
+  id: string;
+  docType: DocType;
+  syncStatus: SyncStatus;
+  /** Бизнес-статус доставки — только для заказов (docType=order). */
+  orderStatus?: OrderStatus;
+  point: PointRef;
+  salesRep: SalesRepRef;
+  totalMinor: string;
+  createdAt: string;
+  /** Срок оплаты (для продаж/заказов в рассрочку). */
+  dueDate?: string | null;
+  paymentMethod?: PaymentMethod | null;
+  [k: string]: unknown;
+}
+
+/**
+ * Карточка документа (GET /documents/:id) — покрывает продажу и заказ.
+ * Для заказа дополнительно приходят `orderStatus` и `assignedRep` (если ТП назначен),
+ * а позиции несут `shippedQty`/`remainingQty` (частичная отгрузка, BP 6).
+ */
+export interface DocumentDetail {
+  id: string;
+  docType: DocType;
+  syncStatus: SyncStatus;
+  orderStatus?: OrderStatus;
+  point: PointRef;
+  salesRep: SalesRepRef;
+  /** Назначенный на разгрузку ТП (только заказ + assign-rep). */
+  assignedRep?: SalesRepRef | null;
+  createdAt: string;
+  dueDate?: string | null;
+  items: DocItem[];
+  totalMinor: string;
+  paymentMethod?: PaymentMethod | null;
+  signature?: Signature | null;
+  photos: DocPhoto[];
+  statusHistory: StatusHistoryEntry[];
+  [k: string]: unknown;
+}
+
+/** Фильтры ленты документов (поверх пагинации). */
+export interface DocumentsListParams extends ListParams {
+  docType?: DocType;
+  salesRepId?: string;
+  pointId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: string;
+  assigneeType?: 'warehouse' | 'sales_rep';
+  warehouseId?: string;
+}
+
+/** Тело POST /documents/:id/correct — основание обязательно (иначе 422 REASON_REQUIRED). */
+export interface CorrectDto {
+  reason: string;
+}
+
+/** Раздел «Документы» (A13/A14): лента, карточка, корректировка, повтор отправки. */
 export const documentsApi = {
-  list: (params?: ListParams) =>
-    http.get<Paginated<unknown>>(DOCUMENTS, { params }).then((r) => r.data),
-  get: (id: string) => http.get<unknown>(documentById(id)).then((r) => r.data),
-  correct: (id: string, dto: unknown) =>
-    http.post<unknown>(documentCorrect(id), dto).then((r) => r.data),
-  resend: (id: string, dto?: unknown) =>
-    http.post<unknown>(documentResend(id), dto).then((r) => r.data),
+  list: (params?: DocumentsListParams) =>
+    http.get<Paginated<DocumentListItem>>(DOCUMENTS, { params }).then((r) => r.data),
+  get: (id: string) => http.get<DocumentDetail>(documentById(id)).then((r) => r.data),
+  /** Корректировка документа (admin): reason обязателен → коррекция + аудит. */
+  correct: (id: string, dto: CorrectDto) =>
+    http.post<DocumentDetail>(documentCorrect(id), dto).then((r) => r.data),
+  /** Идемпотентный повтор отправки проблемного объекта (admin/warehouse). */
+  resend: (id: string) => http.post<DocumentDetail>(documentResend(id)).then((r) => r.data),
 };

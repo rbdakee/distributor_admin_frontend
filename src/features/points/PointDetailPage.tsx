@@ -15,7 +15,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
-import { ComingSoon } from '@/components/feedback/ComingSoon';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { MiniMap } from '@/components/map/MiniMap';
@@ -35,6 +34,7 @@ import { buildUserNameMap, getContact, hasCoords } from './lib';
 import { LimitDialog } from './dialogs/LimitDialog';
 import { PointVisitsTab } from '@/features/visits/components/PointVisitsTab';
 import { PointPhotosTab } from '@/features/visits/components/PointPhotosTab';
+import { PointDocumentsTab } from '@/features/documents/components/PointDocumentsTab';
 
 /** Строка «метка: значение» в карточке реквизитов. */
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -238,7 +238,7 @@ export function PointDetailPage() {
           <PointPhotosTab pointId={point.id} />
         </TabsContent>
         <TabsContent value="documents">
-          <ComingSoon title="Документы точки" description="Документы появятся с подключением поля (Wave 3)." />
+          <PointDocumentsTab pointId={point.id} />
         </TabsContent>
         <TabsContent value="receivables">
           <div className="flex flex-col items-center gap-3 rounded-lg border bg-card px-6 py-10 text-center">
