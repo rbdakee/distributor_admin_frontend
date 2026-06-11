@@ -1,0 +1,338 @@
+import { useMemo, useState, type ReactNode } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
+import {
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  CreditCard,
+  Pencil,
+  PauseCircle,
+  Archive,
+  ShieldCheck,
+  Wallet,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
+import { ComingSoon } from '@/components/feedback/ComingSoon';
+import { TableSkeleton } from '@/components/feedback/TableSkeleton';
+import { ErrorState } from '@/components/feedback/ErrorState';
+import { MiniMap } from '@/components/map/MiniMap';
+import { PointStatusBadge, BlockReasonBadge } from '@/components/status/badges';
+import { formatMinorToTenge } from '@/lib/money';
+import { parseApiError, toastApiError } from '@/lib/errors';
+import { getRole, canDo } from '@/lib/scope';
+import { useAuthStore } from '@/features/auth/store';
+import type { Point } from '@/api/points.api';
+import {
+  usePoint,
+  usePointLifecycle,
+  useSalesRepsLookup,
+  useSupervisorsLookup,
+} from './queries';
+import { buildUserNameMap, getContact, hasCoords } from './lib';
+import { LimitDialog } from './dialogs/LimitDialog';
+
+/** Строка «метка: значение» в карточке реквизитов. */
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium">{children}</dd>
+    </div>
+  );
+}
+
+type DialogKind = 'activate' | 'suspend' | 'archive' | 'block' | 'unblock' | null;
+
+/** A8 — Карточка точки: реквизиты, мини-карта, вкладки, действия жизненного цикла. */
+export function PointDetailPage() {
+  const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const role = getRole(useAuthStore((s) => s.user));
+  const canManage = canDo('points.lifecycle', role); // admin-only действия
+
+  const { data, isLoading, isError, error, refetch } = usePoint(id);
+  const lifecycle = usePointLifecycle();
+
+  const reps = useSalesRepsLookup();
+  const supervisors = useSupervisorsLookup();
+  const userNames = useMemo(
+    () => ({ ...buildUserNameMap(reps.data?.data), ...buildUserNameMap(supervisors.data?.data) }),
+    [reps.data, supervisors.data],
+  );
+
+  const [dialog, setDialog] = useState<DialogKind>(null);
+  const [limitOpen, setLimitOpen] = useState(false);
+
+  if (isLoading) return <TableSkeleton rows={6} cols={2} />;
+  if (isError || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
+
+  const point: Point = data;
+  const contact = getContact(point);
+  const userName = (uid?: string | null) => (uid ? userNames[uid] ?? uid : '—');
+
+  /* ─── Обработчик действий жизненного цикла ─── */
+  async function runAction(
+    vars: Parameters<typeof lifecycle.mutateAsync>[0],
+    successMsg: string,
+  ) {
+    try {
+      await lifecycle.mutateAsync(vars);
+      toast.success(successMsg);
+      setDialog(null);
+    } catch (err) {
+      const apiErr = parseApiError(err);
+      // activate с незаполненными полями → предложить перейти в редактирование.
+      if (
+        vars.action === 'activate' &&
+        apiErr.status === 422 &&
+        (apiErr.code === 'POINT_REQUIRED_FIELDS' || apiErr.errors)
+      ) {
+        setDialog(null);
+        toast.error('Не заполнены обязательные поля и координаты — откройте редактирование', {
+          action: { label: 'Редактировать', onClick: () => navigate(`/points/${point.id}/edit`) },
+        });
+        return;
+      }
+      toastApiError(err);
+    }
+  }
+
+  function handleLimit(creditLimitMinor: string, reason?: string) {
+    void (async () => {
+      try {
+        await lifecycle.mutateAsync({ id: point.id, action: 'limit', creditLimitMinor, reason });
+        toast.success('Кредитный лимит изменён');
+        setLimitOpen(false);
+      } catch (err) {
+        toastApiError(err);
+      }
+    })();
+  }
+
+  const status = point.pointStatus;
+  const canActivate = status === 'new' || status === 'suspended';
+  const canSuspend = status === 'active';
+  const canArchive = status !== 'archived';
+
+  return (
+    <div className="space-y-4">
+      {/* Шапка */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Назад">
+          <ArrowLeft />
+        </Button>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold sm:text-2xl">{point.name}</h1>
+        <PointStatusBadge status={status} />
+        {point.salesBlocked &&
+          (point.blockReason ? (
+            <BlockReasonBadge value={point.blockReason} />
+          ) : (
+            <span className="text-xs text-destructive">Продажи заблокированы</span>
+          ))}
+      </div>
+
+      {/* Действия (admin) */}
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate(`/points/${point.id}/edit`)}>
+            <Pencil />
+            Редактировать
+          </Button>
+          {canActivate && (
+            <Button variant="outline" size="sm" onClick={() => setDialog('activate')}>
+              <CheckCircle2 />
+              Активировать
+            </Button>
+          )}
+          {canSuspend && (
+            <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>
+              <PauseCircle />
+              Приостановить
+            </Button>
+          )}
+          {canArchive && (
+            <Button variant="outline" size="sm" onClick={() => setDialog('archive')}>
+              <Archive />
+              Архивировать
+            </Button>
+          )}
+          {point.salesBlocked ? (
+            <Button variant="outline" size="sm" onClick={() => setDialog('unblock')}>
+              <ShieldCheck />
+              Снять блокировку
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setDialog('block')}>
+              <Ban />
+              Заблокировать продажи
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
+            <CreditCard />
+            Изменить лимит
+          </Button>
+        </div>
+      )}
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        {/* Реквизиты */}
+        <section className="rounded-lg border bg-card p-4">
+          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Реквизиты</h2>
+          <dl className="divide-y">
+            <Field label="Адрес">{point.address || '—'}</Field>
+            <Field label="Регион">{point.region || '—'}</Field>
+            <Field label="Контактное лицо">{contact.name || '—'}</Field>
+            <Field label="Телефон">{contact.phone || '—'}</Field>
+            <Field label="Торговый представитель">{userName(point.salesRepId)}</Field>
+            <Field label="Супервайзер">{userName(point.supervisorId)}</Field>
+            <Field label="Срок оплаты по умолчанию">
+              {point.defaultPaymentTermDays != null ? `${point.defaultPaymentTermDays} дн.` : '—'}
+            </Field>
+            <Field label="Частота чекапа">
+              {point.checkupFrequencyDays != null ? `${point.checkupFrequencyDays} дн.` : '—'}
+            </Field>
+            <Field label="Кредитный лимит">
+              {point.creditLimitMinor != null
+                ? formatMinorToTenge(String(point.creditLimitMinor))
+                : '—'}
+            </Field>
+          </dl>
+        </section>
+
+        {/* Координаты */}
+        <section className="rounded-lg border bg-card p-4">
+          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Координаты</h2>
+          {hasCoords(point) ? (
+            <>
+              <MiniMap
+                entry={{ lat: point.lat as number, lng: point.lng as number }}
+                className="h-56"
+              />
+              <p className="mt-2 text-xs text-muted-foreground">
+                {(point.lat as number).toFixed(6)}, {(point.lng as number).toFixed(6)}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Координаты не заданы</p>
+          )}
+        </section>
+      </div>
+
+      {/* Вкладки */}
+      <Tabs defaultValue="visits" className="space-y-2">
+        <TabsList>
+          <TabsTrigger value="visits">Визиты</TabsTrigger>
+          <TabsTrigger value="photos">Фото</TabsTrigger>
+          <TabsTrigger value="documents">Документы</TabsTrigger>
+          <TabsTrigger value="receivables">Дебиторка</TabsTrigger>
+        </TabsList>
+        <TabsContent value="visits">
+          <ComingSoon title="Визиты точки" description="Лента визитов появится с подключением поля (Wave 3)." />
+        </TabsContent>
+        <TabsContent value="photos">
+          <ComingSoon title="Фото точки" description="Фото-лента появится с подключением поля (Wave 3)." />
+        </TabsContent>
+        <TabsContent value="documents">
+          <ComingSoon title="Документы точки" description="Документы появятся с подключением поля (Wave 3)." />
+        </TabsContent>
+        <TabsContent value="receivables">
+          <div className="flex flex-col items-center gap-3 rounded-lg border bg-card px-6 py-10 text-center">
+            <Wallet className="size-8 text-muted-foreground" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">
+              Сверка дебиторки точки доступна в отдельном разделе.
+            </p>
+            <Button variant="outline" onClick={() => navigate(`/receivables/points/${point.id}`)}>
+              Открыть дебиторку точки
+            </Button>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* ─── Диалоги действий ─── */}
+      <ConfirmDialog
+        open={dialog === 'activate'}
+        onOpenChange={(v) => !v && setDialog(null)}
+        title="Активировать точку?"
+        description="Точка станет активной. Требуются заполненные обязательные поля и координаты."
+        confirmLabel="Активировать"
+        loading={lifecycle.isPending}
+        onConfirm={() => runAction({ id: point.id, action: 'activate' }, 'Точка активирована')}
+      />
+
+      <ConfirmDialog
+        open={dialog === 'suspend'}
+        onOpenChange={(v) => !v && setDialog(null)}
+        title="Приостановить точку?"
+        description="Точка временно не будет обслуживаться."
+        confirmLabel="Приостановить"
+        withReason
+        reasonLabel="Основание (необязательно)"
+        reasonPlaceholder="Причина приостановки"
+        loading={lifecycle.isPending}
+        onConfirm={(reason) =>
+          runAction({ id: point.id, action: 'suspend', reason }, 'Точка приостановлена')
+        }
+      />
+
+      <ConfirmDialog
+        open={dialog === 'archive'}
+        onOpenChange={(v) => !v && setDialog(null)}
+        title="Архивировать точку?"
+        description="История точки сохранится, но она будет перемещена в архив."
+        confirmLabel="Архивировать"
+        destructive
+        withReason
+        reasonLabel="Основание (необязательно)"
+        reasonPlaceholder="Причина архивации"
+        loading={lifecycle.isPending}
+        onConfirm={(reason) =>
+          runAction({ id: point.id, action: 'archive', reason }, 'Точка перемещена в архив')
+        }
+      />
+
+      <ConfirmDialog
+        open={dialog === 'block'}
+        onOpenChange={(v) => !v && setDialog(null)}
+        title="Заблокировать продажи?"
+        description="Продажи по точке будут недоступны ТП."
+        confirmLabel="Заблокировать"
+        destructive
+        withReason
+        reasonRequired
+        reasonLabel="Основание"
+        reasonPlaceholder="Причина блокировки продаж"
+        loading={lifecycle.isPending}
+        onConfirm={(reason) =>
+          runAction({ id: point.id, action: 'block', reason: reason ?? '' }, 'Продажи заблокированы')
+        }
+      />
+
+      <ConfirmDialog
+        open={dialog === 'unblock'}
+        onOpenChange={(v) => !v && setDialog(null)}
+        title="Снять блокировку продаж?"
+        description="Основание обязательно — попадёт в журнал аудита."
+        confirmLabel="Снять блокировку"
+        withReason
+        reasonRequired
+        reasonLabel="Основание"
+        reasonPlaceholder="Причина снятия блокировки"
+        loading={lifecycle.isPending}
+        onConfirm={(reason) =>
+          runAction({ id: point.id, action: 'unblock', reason: reason ?? '' }, 'Блокировка снята')
+        }
+      />
+
+      <LimitDialog
+        open={limitOpen}
+        onOpenChange={setLimitOpen}
+        currentLimitMinor={point.creditLimitMinor}
+        loading={lifecycle.isPending}
+        onConfirm={handleLimit}
+      />
+    </div>
+  );
+}
