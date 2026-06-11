@@ -127,16 +127,26 @@ export interface Company {
 
 /**
  * Профиль веб-пользователя Admin Web (admin/supervisor/warehouse).
- * Точная форма из endpoints_admin §1; лишние поля допускаются.
+ * РЕАЛЬНАЯ форма живого бэкенда (`/auth/login` и `/auth/me` идентичны):
+ * приходят `companyId` (строка) + `firstName`/`lastName`; вложенного `company {name,status}`
+ * и единого `fullName` бэкенд НЕ отдаёт (риск №2 плана) — поэтому они опциональны.
+ * Имя компании из auth недоступно → в шапке используем бренд «Distributor».
  */
 export interface AdminUser {
   id: string;
   email: string;
-  fullName: string;
   role: RoleRef;
-  company: Company;
+  /** Только id компании (name/status бэкенд в auth не отдаёт). */
+  companyId?: string;
+  firstName?: string;
+  lastName?: string;
+  /** Доки обещали единое поле — оставлено опциональным на случай его появления. */
+  fullName?: string;
+  /** Вложенная компания — опциональна (в текущем бэкенде отсутствует). */
+  company?: Company;
   phone?: string;
-  status?: string;
+  /** Статус пользователя: объект `{id,name}` (как в бэкенде) или строка. */
+  status?: string | { id: number; name: string };
   createdAt?: string;
   updatedAt?: string;
   [k: string]: unknown;

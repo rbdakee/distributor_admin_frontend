@@ -60,7 +60,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   if (!user && isLoading) {
     return <FullScreenSpinner />;
   }
-  if (user && (user.company.status === 'suspended' || user.company.status === 'closed')) {
+  // company может отсутствовать в ответе /auth/me (риск №2 плана) — читаем безопасно.
+  if (user && (user.company?.status === 'suspended' || user.company?.status === 'closed')) {
     return <CompanySuspendedScreen />;
   }
   return <>{children}</>;
