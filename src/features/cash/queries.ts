@@ -6,7 +6,6 @@ import {
   type CashDepositDto,
   type CashReconciliation,
 } from '@/api/cash.api';
-import { usersApi, ROLE_IDS, type User } from '@/api/users.api';
 import type { ListParams, Paginated } from '@/api/types';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
@@ -36,20 +35,6 @@ export function useCashReconciliation(repId: string | undefined) {
     queryKey: cashKeys.recon(repId ?? ''),
     queryFn: () => cashApi.getByRep(repId as string),
     enabled: Boolean(repId),
-  });
-}
-
-/**
- * Лёгкий список ТП (sales_rep) — для резолва имён по salesRepId.
- * TODO(P2): убрать, когда бэкенд встроит salesRep.fullName в /cash.
- */
-export function useSalesRepsLookup(enabled = true) {
-  const params: ListParams = { roleId: ROLE_IDS.sales_rep, limit: 200 };
-  return useQuery<Paginated<User>>({
-    queryKey: ['users', 'list', params] as const,
-    queryFn: () => usersApi.list(params),
-    enabled,
-    staleTime: 60_000,
   });
 }
 

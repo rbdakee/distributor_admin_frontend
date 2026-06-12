@@ -81,7 +81,7 @@ export interface ChecklistAnswer {
   required: boolean;
 }
 
-/** Чек-лист визита: версия шаблона + ответы (light → version 0, answers []). */
+/** Чек-лист визита: версия шаблона + ответы. Для light-визита приходит `null`. */
 export interface VisitChecklist {
   version: number;
   answers: ChecklistAnswer[];
@@ -101,7 +101,8 @@ export interface VisitDetail extends VisitListItem {
   entryGeo: GeoPoint;
   exitGeo: GeoPoint | null;
   photos: VisitPhoto[];
-  checklist: VisitChecklist;
+  /** Чек-лист визита; для облегчённого (light) визита — `null` (BACKEND_RESPONSE §1). */
+  checklist: VisitChecklist | null;
   documents: VisitDocument[];
 }
 

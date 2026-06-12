@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Banknote, Pencil, ShieldAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,8 +9,8 @@ import { formatMinorToTenge } from '@/lib/money';
 import { getRole, isAdmin } from '@/lib/scope';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store';
-import { useCashReconciliation, useSalesRepsLookup } from './queries';
-import { buildRepNameMap, isNonZeroMinor } from './lib';
+import { useCashReconciliation } from './queries';
+import { isNonZeroMinor } from './lib';
 import { DepositDialog } from './dialogs/DepositDialog';
 import { CorrectDialog } from './dialogs/CorrectDialog';
 
@@ -51,10 +51,6 @@ export function CashDetailPage() {
 
   const { data, isLoading, isError, error, refetch } = useCashReconciliation(admin ? repId : undefined);
 
-  const reps = useSalesRepsLookup(admin);
-  // TODO(P2): replace with backend-embedded salesRep.fullName.
-  const repNames = useMemo(() => buildRepNameMap(reps.data?.data), [reps.data]);
-
   const [depositOpen, setDepositOpen] = useState(false);
   const [correctOpen, setCorrectOpen] = useState(false);
 
@@ -81,7 +77,8 @@ export function CashDetailPage() {
   if (isError || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
 
   const recon = data;
-  const repLabel = repNames[recon.salesRepId] ?? recon.salesRepId;
+  // Имя ТП — из вложенного salesRef (бэкенд §6); фолбэк — id.
+  const repLabel = recon.salesRep?.fullName ?? recon.salesRepId;
   const hasMismatch = isNonZeroMinor(recon.mismatch);
 
   return (

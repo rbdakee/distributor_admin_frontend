@@ -16,14 +16,21 @@ import type { ListParams, Paginated } from './types';
  *   expected = Σ движений (включая корректировки), actual = баланс долга,
  *   mismatch = expected − actual; hasMismatch → есть расхождение.
  *
- * ВАЖНО: рекон отдаёт только `tradePointId` (без названия точки) — имя точки
- * резолвим на экране через pointsApi.get(pointId).
+ * Имя точки ВЛОЖЕНО бэкендом в `point {id,name}` (P2-конвенция, BACKEND_RESPONSE §6).
  */
+
+/** Ссылка на точку `{ id, name }` (P2-конвенция, вложена рядом с tradePointId). */
+export interface PointRef {
+  id: string;
+  name: string;
+}
 
 /** Сверка дебиторки точки (GET /receivables/points/:pointId). */
 export interface PointReceivable {
-  /** id точки (имя точки в ответе НЕ приходит — резолвится клиентом). */
+  /** id точки. */
   tradePointId: string;
+  /** Вложенное имя точки `{ id, name }` (бэкенд встраивает, P2). */
+  point?: PointRef;
   /** Продажи (+), minor-строка. */
   sale: string;
   /** Поставки по заказам (+), minor-строка. */

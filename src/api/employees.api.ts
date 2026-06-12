@@ -4,9 +4,13 @@ import type { ListParams, Paginated, PointStatus, TrainingStatus, UserStatus } f
 
 /* ─────────────────────────── Доменные типы A11–A12 ───────────────────────────
  * Источник форм — endpoints_admin.md §5 (список + карточка: закрепления, статистика,
- * обучение, текущий товар/наличные). Полевые эндпоинты Wave 3 (read-only, на MSW-моках).
+ * обучение). Полевые эндпоинты Wave 3 (read-only, на MSW-моках).
  * Все *Minor — СТРОКИ в minor-units (тиыны/штуки), форматируем через '@/lib/money'.
  * Типизация толерантная — бэкенд может вернуть доп-поля (`[k:string]: unknown`).
+ *
+ * ВАЖНО (BACKEND_RESPONSE §4): карточка НЕ вкладывает товар/наличные ТП. Их берут
+ * из живых сверок `GET /admin/van-inventory/:repId` и `GET /admin/cash/:repId`
+ * (employeeId == salesRepId == user.id; DRY — без дублирования учётной сверки).
  */
 
 /** Блок обучения сотрудника (название + статус + балл). */
@@ -50,20 +54,6 @@ export interface EmployeeAssignment {
   [k: string]: unknown;
 }
 
-/** Текущий товар у ТП (агрегат, карточка A12). */
-export interface EmployeeCurrentVan {
-  totalMinor: string;
-  toReturnMinor: string;
-  [k: string]: unknown;
-}
-
-/** Текущие наличные у ТП (агрегат, карточка A12). */
-export interface EmployeeCurrentCash {
-  cashMinor: string;
-  toDepositMinor: string;
-  [k: string]: unknown;
-}
-
 /** Элемент списка сотрудников (A11). */
 export interface EmployeeListItem {
   id: string;
@@ -86,8 +76,6 @@ export interface EmployeeCard {
   assignments: EmployeeAssignment[];
   stats: EmployeeStats;
   training: EmployeeTraining;
-  currentVan: EmployeeCurrentVan;
-  currentCash: EmployeeCurrentCash;
   [k: string]: unknown;
 }
 

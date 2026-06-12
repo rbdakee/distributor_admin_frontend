@@ -1,5 +1,3 @@
-import type { User } from '@/api/users.api';
-import { getUserFullName } from '@/api/users.api';
 import type { Product } from '@/api/catalog.api';
 
 /** Опция селекта товара: id + подпись (имя) + кратность для QtyInput. */
@@ -10,14 +8,6 @@ export interface ProductOption {
   multipleOf: string;
   /** Единица измерения (для подсказок), напр. «шт». */
   unit?: string;
-}
-
-/** Строит карту `salesRepId → ФИО` для резолва имени ТП в списке/сверке (TODO(P2)). */
-export function buildRepNameMap(users: User[] | undefined): Record<string, string> {
-  const map: Record<string, string> = {};
-  if (!users) return map;
-  for (const u of users) map[u.id] = getUserFullName(u);
-  return map;
 }
 
 /** Преобразует список товаров каталога в опции селекта (с кратностью/ед. изм.). */

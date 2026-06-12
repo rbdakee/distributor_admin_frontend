@@ -12,8 +12,8 @@ import { cn } from '@/lib/cn';
 import { formatQty } from '@/lib/qty';
 import type { ListParams } from '@/api/types';
 import type { VanInventoryRow } from '@/api/vanInventory.api';
-import { useVanInventory, useSalesRepsLookup } from './queries';
-import { buildRepNameMap, isPositiveQty } from './lib';
+import { useVanInventory } from './queries';
+import { isPositiveQty } from './lib';
 
 const LIMIT = 50;
 
@@ -27,21 +27,16 @@ export function VanInventoryPage() {
   const params: ListParams = useMemo(() => ({ page, limit: LIMIT }), [page]);
   const { data, isLoading, isError, error, refetch, isFetching } = useVanInventory(params);
 
-  // Имя ТП бэкенд в списке не отдаёт — резолвим по id клиентом.
-  // TODO(P2): replace with backend-embedded salesRep.fullName.
-  const reps = useSalesRepsLookup();
-  const repNames = useMemo(() => buildRepNameMap(reps.data?.data), [reps.data]);
-  const repName = (id: string) => repNames[id] ?? id;
+  // Имя ТП берём из вложенного salesRef (бэкенд §6); фолбэк — id.
+  const repName = (r: VanInventoryRow) => r.salesRep?.fullName ?? r.salesRepId;
 
-  const rows = data?.data ?? [];
-
-  // Клиентский поиск по имени ТП (бэкенд имя не индексирует — фильтруем локально).
+  // Клиентский поиск по имени ТП (фильтруем локально по вложенному имени).
   const filtered = useMemo(() => {
+    const all = data?.data ?? [];
     const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((r) => repName(r.salesRepId).toLowerCase().includes(q));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, search, repNames]);
+    if (!q) return all;
+    return all.filter((r) => repName(r).toLowerCase().includes(q));
+  }, [data, search]);
 
   const columns: ColumnDef<VanInventoryRow, unknown>[] = useMemo(
     () => [
@@ -49,7 +44,7 @@ export function VanInventoryPage() {
         id: 'rep',
         header: 'ТП',
         cell: ({ row }) => (
-          <span className="font-medium">{repName(row.original.salesRepId)}</span>
+          <span className="font-medium">{repName(row.original)}</span>
         ),
       },
       {
@@ -82,12 +77,12 @@ export function VanInventoryPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [repNames],
+    [],
   );
 
   const renderCard = (r: VanInventoryRow) => (
     <div className="space-y-2">
-      <div className="font-medium">{repName(r.salesRepId)}</div>
+      <div className="font-medium">{repName(r)}</div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">Остаток</span>
         <span className="tabular-nums">{formatQty(r.onHandMinor)}</span>

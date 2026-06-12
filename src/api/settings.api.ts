@@ -52,13 +52,19 @@ export interface SettingsResponse {
  * Тело PATCH /settings: ТОЛЬКО операционные ключи, raw-значения (без {value,source}).
  * Слать частично — присланные ключи становятся source: "override". Policy-ключи
  * НЕ входят (их отправка → 403 SCOPE_FORBIDDEN).
+ *
+ * Значение `null` СБРАСЫВАЕТ override ключа → при чтении `source` снова "standard"
+ * (BACKEND_RESPONSE §4). Симметрично установке значения.
  */
 export interface UpdateSettingsDto {
-  defaultPaymentTermDays?: number;
-  geoTrackingIntervalSec?: number;
-  autoblockThresholds?: AutoblockThresholds;
-  kaspiEnabled?: boolean;
+  defaultPaymentTermDays?: number | null;
+  geoTrackingIntervalSec?: number | null;
+  autoblockThresholds?: AutoblockThresholds | null;
+  kaspiEnabled?: boolean | null;
 }
+
+/** Операционные ключи, которые можно сбросить к стандарту (`null`). */
+export type ResettableSettingKey = keyof UpdateSettingsDto;
 
 export const settingsApi = {
   get: () => http.get<SettingsResponse>(SETTINGS).then((r) => r.data),

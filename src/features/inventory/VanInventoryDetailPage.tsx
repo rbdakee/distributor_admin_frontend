@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, PackagePlus, PackageMinus, SlidersHorizontal, AlertTriangle, Boxes } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,8 @@ import { getRole, isAdmin } from '@/lib/scope';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store';
 import type { VanReconItem } from '@/api/vanInventory.api';
-import { useVanReconciliation, useSalesRepsLookup } from './queries';
-import { buildRepNameMap, RECON_COLUMNS, isNonZeroQty, isPositiveQty } from './lib';
+import { useVanReconciliation } from './queries';
+import { RECON_COLUMNS, isNonZeroQty, isPositiveQty } from './lib';
 import { LoadDialog } from './dialogs/LoadDialog';
 import { HandoverDialog } from './dialogs/HandoverDialog';
 import { CorrectDialog } from './dialogs/CorrectDialog';
@@ -37,16 +37,13 @@ export function VanInventoryDetailPage() {
 
   const { data, isLoading, isError, error, refetch } = useVanReconciliation(repId);
 
-  // Имя ТП бэкенд в сверке не отдаёт → резолвим по id (TODO(P2): backend-embedded salesRep.fullName).
-  const reps = useSalesRepsLookup();
-  const repNames = useMemo(() => buildRepNameMap(reps.data?.data), [reps.data]);
-
   const [dialog, setDialog] = useState<DialogKind>(null);
 
   if (isLoading) return <TableSkeleton rows={6} cols={RECON_COLUMNS.length + 1} />;
   if (isError || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
 
-  const repTitle = (repId && repNames[repId]) || repId || 'ТП';
+  // Имя ТП — из вложенного salesRef (бэкенд §6); фолбэк — id.
+  const repTitle = data.salesRep?.fullName || repId || 'ТП';
   const items = data.items ?? [];
 
   return (

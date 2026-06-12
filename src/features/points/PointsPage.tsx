@@ -96,7 +96,9 @@ export function PointsPage() {
     setPage(1);
   }
 
-  const userName = (id?: string | null) => (id ? userNames[id] ?? '—' : '—');
+  // Имя закрепления — из вложенного объекта (бэкенд §6); фолбэк — карта по id, затем «—».
+  const userName = (embedded?: { fullName: string } | null, id?: string | null) =>
+    embedded?.fullName ?? (id ? userNames[id] ?? '—' : '—');
 
   /* ─── Колонки ─── */
   const columns: ColumnDef<Point, unknown>[] = useMemo(
@@ -137,12 +139,18 @@ export function PointsPage() {
       {
         id: 'salesRep',
         header: 'ТП',
-        cell: ({ row }) => <span className="text-sm">{userName(row.original.salesRepId)}</span>,
+        cell: ({ row }) => (
+          <span className="text-sm">{userName(row.original.salesRep, row.original.salesRepId)}</span>
+        ),
       },
       {
         id: 'supervisor',
         header: 'Супервайзер',
-        cell: ({ row }) => <span className="text-sm">{userName(row.original.supervisorId)}</span>,
+        cell: ({ row }) => (
+          <span className="text-sm">
+            {userName(row.original.supervisor, row.original.supervisorId)}
+          </span>
+        ),
       },
       {
         id: 'debt',
@@ -171,7 +179,7 @@ export function PointsPage() {
           ) : (
             <span className="text-destructive">Продажи заблокированы</span>
           ))}
-        {p.salesRepId && <span>ТП: {userName(p.salesRepId)}</span>}
+        {p.salesRepId && <span>ТП: {userName(p.salesRep, p.salesRepId)}</span>}
       </div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">Долг</span>

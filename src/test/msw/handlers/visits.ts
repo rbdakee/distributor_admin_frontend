@@ -41,7 +41,8 @@ function toCard(v: VisitFixture) {
     entryGeo: v.entryGeo,
     exitGeo: v.exitGeo,
     photos: v.photos.map((p) => ({ url: p.url, photoType: p.photoType, takenAt: p.takenAt })),
-    checklist: { version: v.checklistVersion, answers: v.checklistAnswers },
+    // light-визит → checklist: null (BACKEND_RESPONSE §1).
+    checklist: v.checklist,
     documents: v.documents,
   };
 }

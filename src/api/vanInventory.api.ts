@@ -14,16 +14,24 @@ import type { ListParams, Paginated } from './types';
  *
  * Контракт — план §8 (эндпоинты A22) + живой бэкенд (подтверждён probe).
  * Все количественные поля — СТРОКИ в минимальных целых единицах (`*Minor` или
- * «голые» строки в сверке). Имя ТП в списке НЕ приходит — резолвится клиентом
- * (TODO(P2): backend-embedded salesRep.fullName). В сверке имя товара ВЛОЖЕНО.
- * Типы держим толерантными (`[k: string]: unknown`) — доп-поля сервера не ломают.
+ * «голые» строки в сверке). Имя ТП ВЛОЖЕНО бэкендом (`salesRep {id,fullName}`,
+ * P2-конвенция); имя товара в сверке тоже вложено. Типы держим толерантными
+ * (`[k: string]: unknown`) — доп-поля сервера не ломают.
  */
 
 /* ─────────────────────────── Доменные типы ─────────────────────────── */
 
-/** Строка списка «Товар у ТП»: агрегат остатка ТП (без имени — резолв по id). */
+/** Ссылка на ТП `{ id, fullName }` (P2-конвенция, вложена рядом с salesRepId). */
+export interface SalesRepRef {
+  id: string;
+  fullName: string;
+}
+
+/** Строка списка «Товар у ТП»: агрегат остатка ТП + вложенное имя ТП. */
 export interface VanInventoryRow {
   salesRepId: string;
+  /** Вложенное имя ТП `{ id, fullName }` (бэкенд встраивает, P2). */
+  salesRep?: SalesRepRef;
   /** Остаток на руках у ТП (minor-строка). */
   onHandMinor: string;
   /** Сколько подлежит возврату на склад (minor-строка). */
@@ -59,6 +67,8 @@ export interface VanReconItem {
 /** Сверка van-остатка ТП: позиции + флаг наличия расхождений. */
 export interface VanReconciliation {
   salesRepId: string;
+  /** Вложенное имя ТП `{ id, fullName }` (бэкенд встраивает, P2). */
+  salesRep?: SalesRepRef;
   items: VanReconItem[];
   /** Есть ли хоть одна позиция с расхождением (mismatch≠'0'). */
   hasMismatch: boolean;

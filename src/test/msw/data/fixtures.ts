@@ -94,9 +94,15 @@ export interface VisitPhoto {
 /** Ответ чек-листа визита (A4). Значение зависит от типа вопроса. */
 export interface ChecklistAnswer {
   label: string;
-  type: 'yes_no' | 'single_choice' | 'number' | 'comment';
+  type: 'yes_no' | 'select' | 'number' | 'comment';
   value: boolean | string | number | null;
   required: boolean;
+}
+
+/** Чек-лист визита: версия шаблона + ответы (light-визит → checklist: null). */
+export interface VisitChecklist {
+  version: number;
+  answers: ChecklistAnswer[];
 }
 
 /** Документ, созданный в визите. */
@@ -124,8 +130,8 @@ export interface VisitFixture {
   entryGeo: GeoPoint;
   exitGeo: GeoPoint | null;
   photos: VisitPhoto[];
-  checklistVersion: number;
-  checklistAnswers: ChecklistAnswer[];
+  /** Чек-лист визита; для light-визита — null (не version 0). */
+  checklist: VisitChecklist | null;
   documents: VisitDocument[];
 }
 
@@ -156,8 +162,6 @@ export interface EmployeeFixture {
     status: TrainingStatus;
     blocks: TrainingBlock[];
   };
-  currentVan: { totalMinor: string; toReturnMinor: string };
-  currentCash: { cashMinor: string; toDepositMinor: string };
 }
 
 /** Прогресс обучения ТП (A12 / §11). */
@@ -297,7 +301,7 @@ export const shifts: ShiftFixture[] = [
 const fullChecklistAnswers: ChecklistAnswer[] = [
   { label: 'Витрина чистая?', type: 'yes_no', value: true, required: true },
   { label: 'Товар выложен по планограмме?', type: 'yes_no', value: false, required: true },
-  { label: 'Состояние холодильника', type: 'single_choice', value: 'Отличное', required: true },
+  { label: 'Состояние холодильника', type: 'select', value: 'Отличное', required: true },
   { label: 'Остаток на полке (шт)', type: 'number', value: 24, required: false },
   { label: 'Комментарий', type: 'comment', value: 'Просили довезти лимонад', required: false },
 ];
@@ -423,8 +427,8 @@ function buildVisit(seed: VisitSeed, seq: number): VisitFixture {
     entryGeo: geo.entry,
     exitGeo: seed.noExit ? null : geo.exit,
     photos: buildPhotos(seq, seed.photoCount),
-    checklistVersion: isLight ? 0 : 2,
-    checklistAnswers: isLight ? [] : fullChecklistAnswers,
+    // light-визит → checklist: null (а не «магическая» версия 0); полный — версия 2 + ответы.
+    checklist: isLight ? null : { version: 2, answers: fullChecklistAnswers },
     documents: buildDocuments(seq, seed.docCount),
   };
 }
@@ -497,8 +501,6 @@ export const employees: EmployeeFixture[] = reps.map((rep, i) => {
       overdueMinor: String(i * 1500000),
     },
     training: { status, blocks: buildTrainingBlocks(status) },
-    currentVan: { totalMinor: String((10 - i) * 4000000), toReturnMinor: String(i * 500000) },
-    currentCash: { cashMinor: String((7 - Math.min(i, 6)) * 1500000), toDepositMinor: String(i * 800000) },
   };
 });
 

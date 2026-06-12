@@ -32,7 +32,7 @@ export function formatDuration(durationSec: number | null | undefined): string {
 
 /**
  * Человекочитаемое значение ответа чек-листа по его типу.
- * yes_no → Да/Нет; number → число; single_choice/comment → текст; пусто → «—».
+ * yes_no → Да/Нет; number → число; select/comment → текст; пусто → «—».
  */
 export function formatChecklistValue(answer: Pick<ChecklistAnswer, 'type' | 'value'>): string {
   const { type, value } = answer;

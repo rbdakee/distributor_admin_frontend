@@ -14,8 +14,8 @@ import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store';
 import type { ListParams } from '@/api/types';
 import type { CashAccount } from '@/api/cash.api';
-import { useCashList, useSalesRepsLookup } from './queries';
-import { buildRepNameMap, isPositiveMinor } from './lib';
+import { useCashList } from './queries';
+import { isPositiveMinor } from './lib';
 
 const LIMIT = 50;
 
@@ -27,30 +27,26 @@ export function CashPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
-  const reps = useSalesRepsLookup(isAdmin(role));
-  // TODO(P2): replace with backend-embedded salesRep.fullName.
-  const repNames = useMemo(() => buildRepNameMap(reps.data?.data), [reps.data]);
-
   const params: ListParams = useMemo(() => ({ page, limit: LIMIT }), [page]);
   const { data, isLoading, isError, error, refetch, isFetching } = useCashList(params);
 
-  const repName = (id: string) => repNames[id] ?? id;
+  // Имя ТП берём из вложенного salesRef (бэкенд §6); фолбэк — id.
+  const repName = (r: CashAccount) => r.salesRep?.fullName ?? r.salesRepId;
 
-  // Клиентский поиск по имени ТП (бэкенд имени не отдаёт).
+  // Клиентский поиск по имени ТП.
   const rows = useMemo(() => {
     const all = data?.data ?? [];
     const q = search.trim().toLowerCase();
     if (!q) return all;
-    return all.filter((r) => repName(r.salesRepId).toLowerCase().includes(q));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, search, repNames]);
+    return all.filter((r) => repName(r).toLowerCase().includes(q));
+  }, [data, search]);
 
   const columns: ColumnDef<CashAccount, unknown>[] = useMemo(
     () => [
       {
         id: 'rep',
         header: 'ТП',
-        cell: ({ row }) => <span className="font-medium">{repName(row.original.salesRepId)}</span>,
+        cell: ({ row }) => <span className="font-medium">{repName(row.original)}</span>,
       },
       {
         id: 'cash',
@@ -73,14 +69,14 @@ export function CashPage() {
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [repNames],
+    [],
   );
 
   const renderCard = (r: CashAccount) => {
     const warn = isPositiveMinor(r.toDepositMinor);
     return (
       <div className="space-y-2">
-        <div className="font-medium">{repName(r.salesRepId)}</div>
+        <div className="font-medium">{repName(r)}</div>
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">Наличность</span>
           <span className="tabular-nums">{formatMinorToTenge(r.cashMinor)}</span>

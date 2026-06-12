@@ -158,11 +158,10 @@ export function ChecklistFormDialog({
 
     try {
       if (isEdit && checklist) {
-        // TODO(backend): PATCH игнорирует assignmentScope/assignmentRefId — в ответе не отражаются.
+        // Назначение шлём вложенным объектом — плоские поля бэкенд срезает (BACKEND_RESPONSE §3).
         const dto: UpdateChecklistDto = {
           title: values.title.trim(),
-          assignmentScope: values.scope,
-          assignmentRefId: refId,
+          assignment: { scope: values.scope, refId },
           frequencyDays,
         };
         await updateMutation.mutateAsync({ id: checklist.id, dto });

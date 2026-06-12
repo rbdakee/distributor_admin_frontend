@@ -3,7 +3,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
-import { Info, ShieldOff } from 'lucide-react';
+import { Info, RotateCcw, ShieldOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,7 +24,11 @@ import { useAuthStore } from '@/features/auth/store';
 import { getRole, isAdmin, canDo } from '@/lib/scope';
 import { parseApiError, applyFieldErrors, toastApiError } from '@/lib/errors';
 import type { ConfigSource } from '@/api/types';
-import type { SettingsResponse, UpdateSettingsDto } from '@/api/settings.api';
+import type {
+  SettingsResponse,
+  UpdateSettingsDto,
+  ResettableSettingKey,
+} from '@/api/settings.api';
 import { useSettings, useUpdateSettings } from './settingsQueries';
 
 /* ─────────────────────────── Схема операционной формы ─────────────────────────── */
@@ -78,18 +82,36 @@ function SettingRow({
   source,
   children,
   hint,
+  onReset,
+  resetDisabled,
 }: {
   label: string;
   htmlFor?: string;
   source: ConfigSource;
   children: ReactNode;
   hint?: ReactNode;
+  /** Сброс override к стандарту (показывается только если source === 'override'). */
+  onReset?: () => void;
+  resetDisabled?: boolean;
 }) {
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center gap-2">
         <Label htmlFor={htmlFor}>{label}</Label>
         <SourceBadge value={source} />
+        {onReset && source === 'override' && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-auto gap-1 px-2 py-0.5 text-xs text-muted-foreground"
+            onClick={onReset}
+            disabled={resetDisabled}
+          >
+            <RotateCcw className="size-3.5" aria-hidden="true" />
+            Сбросить к стандарту
+          </Button>
+        )}
       </div>
       {children}
       {hint}
@@ -241,6 +263,24 @@ function OperationalSection({
     }
   });
 
+  // Сброс одного операционного ключа к стандарту: PATCH с `null` снимает override (§4).
+  const handleReset = async (key: ResettableSettingKey) => {
+    const dto: UpdateSettingsDto = {};
+    dto[key] = null;
+    try {
+      await updateMutation.mutateAsync(dto);
+      toast.success('Сброшено к стандартному значению');
+    } catch (err) {
+      if (parseApiError(err).code === 'SCOPE_FORBIDDEN') {
+        toast.error('Эти параметры меняются только в кабинете суперадмина');
+        return;
+      }
+      toastApiError(err);
+    }
+  };
+  const resetProps = (key: ResettableSettingKey) =>
+    canEdit ? { onReset: () => void handleReset(key), resetDisabled: busy } : {};
+
   return (
     <Section
       title="Операционные параметры"
@@ -251,6 +291,7 @@ function OperationalSection({
           label="Отсрочка платежа по умолчанию, дней"
           htmlFor="op-payment-term"
           source={op.defaultPaymentTermDays.source}
+          {...resetProps('defaultPaymentTermDays')}
         >
           <Input
             id="op-payment-term"
@@ -267,6 +308,7 @@ function OperationalSection({
           label="Интервал гео-трекинга, сек"
           htmlFor="op-geo-interval"
           source={op.geoTrackingIntervalSec.source}
+          {...resetProps('geoTrackingIntervalSec')}
         >
           <Input
             id="op-geo-interval"
@@ -279,7 +321,11 @@ function OperationalSection({
           <FieldError message={errors.geoTrackingIntervalSec?.message} />
         </SettingRow>
 
-        <SettingRow label="Автоблокировка продаж" source={op.autoblockThresholds.source}>
+        <SettingRow
+          label="Автоблокировка продаж"
+          source={op.autoblockThresholds.source}
+          {...resetProps('autoblockThresholds')}
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="op-debt-minor" className="text-muted-foreground">
@@ -318,7 +364,11 @@ function OperationalSection({
           </div>
         </SettingRow>
 
-        <SettingRow label="Оплата через Kaspi" source={op.kaspiEnabled.source}>
+        <SettingRow
+          label="Оплата через Kaspi"
+          source={op.kaspiEnabled.source}
+          {...resetProps('kaspiEnabled')}
+        >
           <Controller
             control={control}
             name="kaspiEnabled"

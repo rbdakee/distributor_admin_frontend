@@ -19,13 +19,19 @@ import type { BlockReason, ListParams, Paginated, PointStatus } from './types';
  *
  * ВАЖНО (контракт живого бэкенда vs. хендофф-промпт):
  * - Поле статуса жизненного цикла называется `pointStatus` (НЕ `status`).
- * - `salesRepId`/`supervisorId` — ПЛОСКИЕ id-строки (вложенных `salesRep{id,fullName}`
- *   объектов в TradePoint НЕТ — ФИО резолвим через usersApi на экране).
+ * - `salesRepId`/`supervisorId` — ПЛОСКИЕ id-строки; рядом приходят вложенные
+ *   `salesRep`/`supervisor` `{id,fullName}` (P2-конвенция, BACKEND_RESPONSE §6).
  * - Чекап плоский: `checklistId` + `checkupFrequencyDays` (в create/update — вложенный
  *   `checkup{checklistId,frequencyDays}`).
  * - `debtMinor` в TradePoint НЕ приходит (долг — раздел дебиторки A19); оставлен
  *   опциональным на случай его появления. Фильтр `hasDebt` живой.
  */
+
+/** Ссылка на пользователя `{ id, fullName }` (вложена рядом с salesRepId/supervisorId). */
+export interface UserRef {
+  id: string;
+  fullName: string;
+}
 
 /** Контакт точки (имя/телефон). Оба поля опциональны. */
 export interface PointContact {
@@ -49,6 +55,10 @@ export interface Point {
   contact?: PointContact | null;
   salesRepId?: string | null;
   supervisorId?: string | null;
+  /** Вложенное имя ТП `{ id, fullName }` (бэкенд встраивает, P2). */
+  salesRep?: UserRef | null;
+  /** Вложенное имя супервайзера `{ id, fullName }` (бэкенд встраивает, P2). */
+  supervisor?: UserRef | null;
   checklistId?: string | null;
   checkupFrequencyDays?: number | null;
   defaultPaymentTermDays?: number | null;

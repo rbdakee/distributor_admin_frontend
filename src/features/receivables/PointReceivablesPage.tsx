@@ -11,7 +11,7 @@ import { getRole, isAdmin } from '@/lib/scope';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store';
 import { AdjustDialog } from './AdjustDialog';
-import { usePointReceivable, usePointName, useAdjustReceivable } from './queries';
+import { usePointReceivable, useAdjustReceivable } from './queries';
 
 /**
  * Строка движения сверки: метка + сумма (₸) со знаком направления.
@@ -76,14 +76,13 @@ export function PointReceivablesPage() {
   const canAdjust = isAdmin(role);
 
   const recon = usePointReceivable(id);
-  // TODO(P2): replace with backend-embedded point.name.
-  const pointQuery = usePointName(id);
   const adjust = useAdjustReceivable(id ?? '');
 
   const [open, setOpen] = useState(false);
   const [reasonError, setReasonError] = useState<string | undefined>();
 
-  const pointName = pointQuery.data?.name ?? 'Точка';
+  // Имя точки — из вложенного point (бэкенд §6); фолбэк — «Точка».
+  const pointName = recon.data?.point?.name ?? 'Точка';
 
   function handleConfirm(amountMinor: string, reason: string) {
     setReasonError(undefined);
@@ -99,7 +98,8 @@ export function PointReceivablesPage() {
           setReasonError('Укажите основание');
           return;
         }
-        // RECEIVABLE_BELOW_ZERO (errors.qtyMinor — поля нет в форме) и прочее → тост.
+        // Баланс-ошибки (RECEIVABLE_BELOW_ZERO/OVER_CREDIT_LIMIT) теперь приходят без
+        // errors-карты (бэкенд §1) — маршрутизируем по code в тост.
         toastApiError(err);
       }
     })();

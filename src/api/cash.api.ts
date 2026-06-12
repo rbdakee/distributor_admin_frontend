@@ -8,9 +8,17 @@ import type { ListParams, Paginated } from './types';
  * ([k:string]: unknown) — бэкенд может вернуть доп-поля.
  */
 
-/** Строка списка наличных: остаток у ТП + сумма к сдаче. ИМЯ ТП бэкенд НЕ отдаёт. */
+/** Ссылка на ТП `{ id, fullName }` (P2-конвенция, вложена рядом с salesRepId). */
+export interface SalesRepRef {
+  id: string;
+  fullName: string;
+}
+
+/** Строка списка наличных: остаток у ТП + сумма к сдаче. */
 export interface CashAccount {
   salesRepId: string;
+  /** Вложенное имя ТП `{ id, fullName }` (бэкенд встраивает, P2). */
+  salesRep?: SalesRepRef;
   /** Текущая наличность у ТП (minor-строка). */
   cashMinor: string;
   /** Сколько ТП должен сдать (minor-строка). */
@@ -25,6 +33,8 @@ export interface CashAccount {
  */
 export interface CashReconciliation {
   salesRepId: string;
+  /** Вложенное имя ТП `{ id, fullName }` (бэкенд встраивает, P2). */
+  salesRep?: SalesRepRef;
   /** Принято платежей (minor). */
   paymentIn: string;
   /** Выдано возвратов (minor). */

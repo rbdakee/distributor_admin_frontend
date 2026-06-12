@@ -39,10 +39,18 @@ export interface Warehouse {
   [k: string]: unknown;
 }
 
+/** Вложенная ссылка на товар `{ id, name }` (P2-конвенция, name nullable вне тенанта). */
+export interface ProductRef {
+  id: string;
+  name: string | null;
+}
+
 /** Строка сверки остатков по товару. Все числовые поля — строки minor-единиц. */
 export interface WarehouseStockItem {
   productId: string;
-  /** Имя товара (бэкенд встраивает в ответ stock). */
+  /** Вложенное имя товара `{ id, name }` (бэкенд встраивает в ответ stock). */
+  product?: ProductRef;
+  /** Плоское имя товара — устаревший фолбэк до P2. */
   name?: string;
   /** Принято (приёмки). */
   received: string;
@@ -68,19 +76,22 @@ export interface WarehouseStock {
 }
 
 /**
- * Запись журнала движений склада. Поля защищены опциональностью — живой бэкенд
- * отдаёт и `qtyMinor`, и `deltaMinor` (последнее — знаковое); `name` может
- * отсутствовать (тогда резолвим по справочнику товаров).
+ * Запись журнала движений склада (BACKEND_RESPONSE §5). Живой бэкенд вкладывает
+ * `product: { id, name }` рядом с плоским `productId`; каноничное знаковое поле —
+ * `deltaMinor` (Σ delta = баланс), `qtyMinor` — неотрицательное вспомогательное.
+ * `docType`/`docId`/`actorId` — nullable, зарезервированы под провязку документов.
  */
 export interface WarehouseMovementItem {
   id: string;
   type: WarehouseMovement;
   productId?: string;
-  /** Имя товара (если встроено бэкендом). */
+  /** Вложенное имя товара `{ id, name }` (встроено бэкендом). */
+  product?: ProductRef;
+  /** Плоское имя товара — устаревший фолбэк до P2. */
   name?: string;
-  /** Количество движения (строка minor). */
+  /** Неотрицательное количество движения (строка minor; вспомогательное). */
   qtyMinor?: string;
-  /** Знаковая дельта остатка (строка minor; для корректировок). */
+  /** Знаковая дельта остатка (строка minor) — КАНОНИЧНОЕ поле баланса. */
   deltaMinor?: string;
   reason?: string | null;
   createdAt?: string;

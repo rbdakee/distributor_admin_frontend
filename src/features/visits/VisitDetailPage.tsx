@@ -218,10 +218,10 @@ export function VisitDetailPage() {
 
       {/* Ответы чек-листа */}
       <Section
-        title={`Чек-лист${visit.checklist.version ? ` · версия ${visit.checklist.version}` : ''}`}
+        title={`Чек-лист${visit.checklist?.version ? ` · версия ${visit.checklist.version}` : ''}`}
         icon={ClipboardList}
       >
-        {visit.checklist.answers.length === 0 ? (
+        {!visit.checklist || visit.checklist.answers.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {light ? 'Облегчённый визит — чек-лист не заполнялся.' : 'Ответы отсутствуют.'}
           </p>

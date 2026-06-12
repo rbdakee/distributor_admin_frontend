@@ -5,11 +5,9 @@ import type { ListParams, Paginated } from './types';
 /* ─────────────────────────── Перечисления домена ─────────────────────────── */
 
 /**
- * Тип вопроса чек-листа — РЕАЛЬНЫЙ контракт живого бэкенда.
- *
- * ВНИМАНИЕ: общий `ChecklistFieldType` в `@/api/types` содержит `single_choice`,
- * чего на бэкенде НЕТ. Живой/контрактный тип — `select`. Поэтому здесь объявлен
- * собственный, корректный union (план A27). Не импортируйте сломанный из types.ts.
+ * Тип вопроса чек-листа — РЕАЛЬНЫЙ контракт живого бэкенда. Канон — `select`
+ * (опечатка `single_choice` исправлена в `@/api/types` и в доке, BACKEND_RESPONSE §1).
+ * Локальный union оставлен как явный источник правды раздела A27.
  */
 export type ChecklistFieldType = 'yes_no' | 'select' | 'number' | 'comment';
 
@@ -89,14 +87,13 @@ export interface NewVersionDto {
  * Тело правки ЗАГОЛОВКА чек-листа (контент версии не меняется).
  * Также archive/restore через `{ archived: true | false }`.
  *
- * ПРИМЕЧАНИЕ: на текущем бэкенде PATCH фактически меняет только
- * `title` / `frequencyDays` / `archived`; `assignmentScope`/`assignmentRefId`
- * в ответе не обновляются (см. отчёт A27 — backend gap).
+ * Назначение обновляется ВЛОЖЕННЫМ объектом `assignment: { scope, refId }`
+ * (как в `POST /checklists`). Плоские `assignmentScope`/`assignmentRefId`
+ * срезались whitelist-валидацией бэкенда (исправлено: BACKEND_RESPONSE §3).
  */
 export interface UpdateChecklistDto {
   title?: string;
-  assignmentScope?: AssignmentScope;
-  assignmentRefId?: string | null;
+  assignment?: Assignment;
   frequencyDays?: number;
   archived?: boolean;
 }

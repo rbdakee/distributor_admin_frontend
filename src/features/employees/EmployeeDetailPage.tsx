@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft, Banknote, GraduationCap, MapPin, Package, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
@@ -11,7 +11,9 @@ import {
 } from '@/components/status/badges';
 import { formatMinorToTenge } from '@/lib/money';
 import { parseApiError } from '@/lib/errors';
+import { getRole, isAdmin } from '@/lib/scope';
 import { cn } from '@/lib/cn';
+import { useAuthStore } from '@/features/auth/store';
 import type {
   EmployeeAssignment,
   EmployeeCard,
@@ -167,35 +169,32 @@ function TrainingSection({ card }: { card: EmployeeCard }) {
 }
 
 /**
- * Блоки «Текущий товар у ТП» и «Текущие наличные».
- * Значения берём ИЗ ответа /employees/:id (currentVan/currentCash).
- * TODO(Wave3): wire live /van-inventory/:repId & /cash/:repId when employee ids align with live reps
+ * Блоки «Товар у ТП» и «Наличные»: ссылки на ЖИВЫЕ сверки (BACKEND_RESPONSE §4).
+ * Карточка больше не вкладывает агрегаты товара/наличных (DRY — без дублирования
+ * учётной сверки); данные берут живые `/van-inventory/:repId` (admin/supervisor)
+ * и `/cash/:repId` (admin). `employeeId == salesRepId`, поэтому ссылаемся по id карточки.
  */
-function VanCashSection({ card }: { card: EmployeeCard }) {
-  const toReturnWarn = isPositiveMinor(card.currentVan.toReturnMinor);
-  const toDepositWarn = isPositiveMinor(card.currentCash.toDepositMinor);
+function VanCashSection({ repId, admin }: { repId: string; admin: boolean }) {
   return (
     <>
-      <Section title="Текущий товар у ТП" icon={Package}>
-        <dl className="divide-y">
-          <StatRow label="Всего на руках" value={formatMinorToTenge(card.currentVan.totalMinor)} />
-          <StatRow
-            label="К возврату"
-            value={formatMinorToTenge(card.currentVan.toReturnMinor)}
-            warn={toReturnWarn}
-          />
-        </dl>
+      <Section title="Товар у ТП" icon={Package}>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Актуальная сверка остатков ведётся в разделе «Товар у ТП».
+        </p>
+        <Button variant="outline" size="sm" asChild>
+          <Link to={`/van-inventory/${repId}`}>Открыть сверку товара</Link>
+        </Button>
       </Section>
-      <Section title="Текущие наличные" icon={Banknote}>
-        <dl className="divide-y">
-          <StatRow label="Наличность" value={formatMinorToTenge(card.currentCash.cashMinor)} />
-          <StatRow
-            label="К сдаче"
-            value={formatMinorToTenge(card.currentCash.toDepositMinor)}
-            warn={toDepositWarn}
-          />
-        </dl>
-      </Section>
+      {admin && (
+        <Section title="Наличные" icon={Banknote}>
+          <p className="mb-3 text-sm text-muted-foreground">
+            Актуальная сверка наличных ведётся в разделе «Наличные у ТП».
+          </p>
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/cash/${repId}`}>Открыть сверку наличных</Link>
+          </Button>
+        </Section>
+      )}
     </>
   );
 }
@@ -207,6 +206,7 @@ function VanCashSection({ card }: { card: EmployeeCard }) {
 export function EmployeeDetailPage() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
+  const role = getRole(useAuthStore((s) => s.user));
   const { data, isLoading, isError, error, refetch } = useEmployee(id);
 
   /* ─── Шапка с кнопкой «назад» (общая для всех состояний) ─── */
@@ -259,7 +259,7 @@ export function EmployeeDetailPage() {
         <StatsSection stats={card.stats} />
         <TrainingSection card={card} />
         <div className="space-y-4">
-          <VanCashSection card={card} />
+          <VanCashSection repId={card.id} admin={isAdmin(role)} />
         </div>
       </div>
     </div>

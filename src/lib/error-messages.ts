@@ -47,6 +47,9 @@ const CODE_MESSAGES: Record<string, string> = {
   /* ─── Скоуп / доступ ─── */
   SCOPE_FORBIDDEN: 'Объект вне зоны вашего доступа',
 
+  /* ─── Настройки (операционные параметры) ─── */
+  INVALID_CONFIG: 'Некорректное значение параметра',
+
   /* ─── Каталог / возвраты ─── */
   PRODUCT_NOT_IN_CATALOG: 'Товар вне каталога',
   RETURN_SOURCE_NOT_FOUND: 'Не найден исходный документ для возврата',
@@ -57,6 +60,9 @@ const CODE_MESSAGES: Record<string, string> = {
   COUNTERPARTY_NOT_FOUND: 'Контрагент не найден',
   WAREHOUSE_NOT_FOUND: 'Склад не найден',
   USER_NOT_FOUND: 'Пользователь не найден',
+  VISIT_NOT_FOUND: 'Визит не найден',
+  SHIFT_NOT_FOUND: 'Смена не найдена',
+  EMPLOYEE_NOT_FOUND: 'Сотрудник не найден',
 };
 
 /** Фолбэк по HTTP-коду, когда домен-код отсутствует. */

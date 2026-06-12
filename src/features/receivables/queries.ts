@@ -4,7 +4,6 @@ import {
   type AdjustDto,
   type PointReceivable,
 } from '@/api/receivables.api';
-import { pointsApi, type Point } from '@/api/points.api';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
 
@@ -19,25 +18,12 @@ const pointDetailKey = (id: string) => ['points', 'detail', id] as const;
 
 /* ─────────────────────────── A19 — сверка дебиторки ─────────────────────────── */
 
-/** Сверка дебиторки точки (GET /receivables/points/:id). */
+/** Сверка дебиторки точки (GET /receivables/points/:id). Имя точки вложено в `point`. */
 export function usePointReceivable(pointId: string | undefined) {
   return useQuery<PointReceivable>({
     queryKey: receivablesKeys.point(pointId ?? ''),
     queryFn: () => receivablesApi.getPoint(pointId as string),
     enabled: Boolean(pointId),
-  });
-}
-
-/**
- * Имя точки резолвим клиентом: рекон отдаёт только tradePointId.
- * TODO(P2): replace with backend-embedded point.name.
- */
-export function usePointName(pointId: string | undefined) {
-  return useQuery<Point>({
-    queryKey: pointDetailKey(pointId ?? ''),
-    queryFn: () => pointsApi.get(pointId as string),
-    enabled: Boolean(pointId),
-    staleTime: 60_000,
   });
 }
 

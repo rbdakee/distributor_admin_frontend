@@ -8,7 +8,6 @@ import {
   type VanCorrectDto,
 } from '@/api/vanInventory.api';
 import { catalogApi, type Product } from '@/api/catalog.api';
-import { usersApi, ROLE_IDS, type User } from '@/api/users.api';
 import type { ListParams, Paginated } from '@/api/types';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
@@ -41,18 +40,7 @@ export function useVanReconciliation(repId: string | undefined) {
   });
 }
 
-/* ─────────────────────── Справочники для резолва/селектов ─────────────────────── */
-
-/** Лёгкий список ТП (sales_rep) — резолв имени по id (TODO(P2): backend-embedded). */
-export function useSalesRepsLookup(enabled = true) {
-  const params: ListParams = { roleId: ROLE_IDS.sales_rep, limit: 200 };
-  return useQuery<Paginated<User>>({
-    queryKey: ['users', 'list', params] as const,
-    queryFn: () => usersApi.list(params),
-    enabled,
-    staleTime: 60_000,
-  });
-}
+/* ─────────────────────── Справочники для селектов ─────────────────────── */
 
 /** Лёгкий список товаров каталога — для селектов в диалогах загрузки/сдачи/корректировки. */
 export function useProductsLookup(enabled = true) {

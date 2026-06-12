@@ -52,8 +52,8 @@ export type PaymentMethod = 'cash' | 'kaspi';
 /** Причина возврата (common §7.12). */
 export type ReturnReason = 'defect' | 'expired' | 'regrade' | 'unsold';
 
-/** Тип вопроса чек-листа (common §7.15). */
-export type ChecklistFieldType = 'yes_no' | 'single_choice' | 'number' | 'comment';
+/** Тип вопроса чек-листа (common §7.15; канон — `select`, не `single_choice`). */
+export type ChecklistFieldType = 'yes_no' | 'select' | 'number' | 'comment';
 
 /** Aging-диапазоны дебиторки (common §7.16). */
 export type AgingBucket = '0-7' | '8-14' | '15-30' | '31-60' | '60+';

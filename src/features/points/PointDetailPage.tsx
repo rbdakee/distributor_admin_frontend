@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -24,13 +24,8 @@ import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, canDo } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import type { Point } from '@/api/points.api';
-import {
-  usePoint,
-  usePointLifecycle,
-  useSalesRepsLookup,
-  useSupervisorsLookup,
-} from './queries';
-import { buildUserNameMap, getContact, hasCoords } from './lib';
+import { usePoint, usePointLifecycle } from './queries';
+import { getContact, hasCoords } from './lib';
 import { LimitDialog } from './dialogs/LimitDialog';
 import { PointVisitsTab } from '@/features/visits/components/PointVisitsTab';
 import { PointPhotosTab } from '@/features/visits/components/PointPhotosTab';
@@ -58,13 +53,6 @@ export function PointDetailPage() {
   const { data, isLoading, isError, error, refetch } = usePoint(id);
   const lifecycle = usePointLifecycle();
 
-  const reps = useSalesRepsLookup();
-  const supervisors = useSupervisorsLookup();
-  const userNames = useMemo(
-    () => ({ ...buildUserNameMap(reps.data?.data), ...buildUserNameMap(supervisors.data?.data) }),
-    [reps.data, supervisors.data],
-  );
-
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [limitOpen, setLimitOpen] = useState(false);
 
@@ -73,7 +61,9 @@ export function PointDetailPage() {
 
   const point: Point = data;
   const contact = getContact(point);
-  const userName = (uid?: string | null) => (uid ? userNames[uid] ?? uid : '—');
+  // Имя закрепления — из вложенного объекта (бэкенд §6); фолбэк — id, затем «—».
+  const userName = (embedded?: { fullName: string } | null, uid?: string | null) =>
+    embedded?.fullName ?? uid ?? '—';
 
   /* ─── Обработчик действий жизненного цикла ─── */
   async function runAction(
@@ -188,8 +178,10 @@ export function PointDetailPage() {
             <Field label="Регион">{point.region || '—'}</Field>
             <Field label="Контактное лицо">{contact.name || '—'}</Field>
             <Field label="Телефон">{contact.phone || '—'}</Field>
-            <Field label="Торговый представитель">{userName(point.salesRepId)}</Field>
-            <Field label="Супервайзер">{userName(point.supervisorId)}</Field>
+            <Field label="Торговый представитель">
+              {userName(point.salesRep, point.salesRepId)}
+            </Field>
+            <Field label="Супервайзер">{userName(point.supervisor, point.supervisorId)}</Field>
             <Field label="Срок оплаты по умолчанию">
               {point.defaultPaymentTermDays != null ? `${point.defaultPaymentTermDays} дн.` : '—'}
             </Field>

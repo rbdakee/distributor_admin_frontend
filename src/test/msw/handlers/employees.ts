@@ -45,8 +45,6 @@ function toCard(e: EmployeeFixture) {
     assignments: assignmentsForRep(e.id),
     stats: e.stats,
     training: e.training,
-    currentVan: e.currentVan,
-    currentCash: e.currentCash,
   };
 }
 

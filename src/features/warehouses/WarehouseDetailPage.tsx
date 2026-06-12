@@ -75,7 +75,8 @@ export function WarehouseDetailPage() {
   const moveParams = useMemo(() => ({ page: movePage, limit: MOVE_LIMIT }), [movePage]);
   const movements = useWarehouseMovements(id, moveParams);
 
-  // TODO(P2): replace with backend-embedded name when P2 lands — резолв имени товара по справочнику.
+  // Имя товара берём из вложенного `product.name` (бэкенд §5); справочник нужен для
+  // единиц измерения (formatQty) и как фолбэк имени, если оно не встроено.
   const products = useProductsLookup();
   const productNames = useMemo(
     () => buildProductNameMap(products.data?.data),
@@ -98,8 +99,8 @@ export function WarehouseDetailPage() {
     }
   }
 
-  const productName = (item: Pick<WarehouseStockItem, 'productId' | 'name'>) =>
-    item.name ?? productNames[item.productId] ?? item.productId;
+  const productName = (item: Pick<WarehouseStockItem, 'productId' | 'name' | 'product'>) =>
+    item.product?.name ?? item.name ?? productNames[item.productId] ?? item.productId;
 
   /* ─── Вкладка «Остатки» ─── */
   const stockItems = stock.data?.items ?? [];
@@ -237,10 +238,11 @@ export function WarehouseDetailPage() {
       <div className="space-y-3">
         <div className="space-y-2">
           {moveItems.map((m) => {
-            // Предпочитаем знаковую дельту; иначе количество движения.
+            // Каноничное знаковое поле баланса — deltaMinor (§5); qtyMinor — фолбэк.
             const value = m.deltaMinor ?? m.qtyMinor ?? '0';
             const unit = m.productId ? unitMap[m.productId] : undefined;
-            const name = m.name ?? (m.productId ? productNames[m.productId] : undefined);
+            const name =
+              m.product?.name ?? m.name ?? (m.productId ? productNames[m.productId] : undefined);
             return (
               <div
                 key={m.id}
