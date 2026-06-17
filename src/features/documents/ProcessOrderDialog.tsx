@@ -217,6 +217,10 @@ export function ProcessOrderDialog({ open, onOpenChange, doc }: ProcessOrderDial
                   <SelectValue placeholder={warehouses.isLoading ? 'Загрузка…' : 'Выберите склад'} />
                 </SelectTrigger>
                 <SelectContent>
+                  {/* Пустой список складов — заглушка вместо пустой панели */}
+                  {!warehouses.isLoading && (warehouses.data?.data ?? []).length === 0 && (
+                    <div className="px-3 py-2 text-sm text-muted-foreground">Нет складов</div>
+                  )}
                   {(warehouses.data?.data ?? []).map((w) => (
                     <SelectItem key={w.id} value={w.id}>
                       {w.name}
@@ -285,6 +289,10 @@ export function ProcessOrderDialog({ open, onOpenChange, doc }: ProcessOrderDial
                 <SelectValue placeholder={employees.isLoading ? 'Загрузка…' : 'Выберите ТП'} />
               </SelectTrigger>
               <SelectContent>
+                {/* Пустой список ТП — заглушка вместо пустой панели */}
+                {!employees.isLoading && (employees.data?.data ?? []).length === 0 && (
+                  <div className="px-3 py-2 text-sm text-muted-foreground">Нет данных</div>
+                )}
                 {(employees.data?.data ?? []).map((e) => (
                   <SelectItem key={e.id} value={e.id}>
                     {e.fullName}

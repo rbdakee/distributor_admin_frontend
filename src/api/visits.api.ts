@@ -35,16 +35,16 @@ export interface GeoPoint {
   lng: number;
 }
 
-/** Ссылка на ТП {id, fullName} (вложена рядом со ссылкой). */
+/** Ссылка на ТП {id, fullName}. `fullName` может быть null (не резолвится) — см. lib/ref. */
 export interface SalesRepRef {
   id: string;
-  fullName: string;
+  fullName: string | null;
 }
 
-/** Ссылка на точку {id, name} (вложена рядом со ссылкой). */
+/** Ссылка на точку {id, name}. `name` может быть null (не резолвится) — см. lib/ref. */
 export interface PointRef {
   id: string;
-  name: string;
+  name: string | null;
 }
 
 /* ─────────────────────────── Визиты (A3/A4) ─────────────────────────── */
@@ -55,9 +55,11 @@ export interface VisitListItem {
   startedAt: string;
   endedAt: string | null;
   durationSec: number;
-  salesRep: SalesRepRef;
-  point: PointRef;
-  visitType: VisitType;
+  /** Ref может прийти null (вне скоупа / не резолвится). */
+  salesRep: SalesRepRef | null;
+  point: PointRef | null;
+  /** null для незавершённого/неопределённого визита. */
+  visitType: VisitType | null;
   photoCount: number;
   docCount: number;
   syncStatus: SyncStatus;
@@ -68,17 +70,19 @@ export interface VisitListItem {
 
 /** Фото в карточке визита (без контекста — он у самого визита). */
 export interface VisitPhoto {
+  id: string;
   url: string;
-  photoType: string;
+  photoType: string | null;
   takenAt: string;
 }
 
 /** Ответ чек-листа визита. Значение зависит от типа вопроса. */
 export interface ChecklistAnswer {
-  label: string;
+  fieldId: string;
+  label: string | null;
   type: ChecklistFieldType;
   value: boolean | string | number | null;
-  required: boolean;
+  required: boolean | null;
 }
 
 /** Чек-лист визита: версия шаблона + ответы. Для light-визита приходит `null`. */
@@ -98,7 +102,7 @@ export interface VisitDocument {
 
 /** Карточка визита (GET /visits/:id) = элемент ленты + гео/фото/чек-лист/документы. */
 export interface VisitDetail extends VisitListItem {
-  entryGeo: GeoPoint;
+  entryGeo: GeoPoint | null;
   exitGeo: GeoPoint | null;
   photos: VisitPhoto[];
   /** Чек-лист визита; для облегчённого (light) визита — `null` (BACKEND_RESPONSE §1). */
@@ -127,11 +131,11 @@ export interface UnflagDto {
 export interface PhotoFeedItem {
   id: string;
   url: string;
-  photoType: string;
+  photoType: string | null;
   takenAt: string;
-  salesRep: SalesRepRef;
-  point: PointRef;
-  visitId: string;
+  salesRep: SalesRepRef | null;
+  point: PointRef | null;
+  visitId: string | null;
   [k: string]: unknown;
 }
 
@@ -144,14 +148,18 @@ export interface PhotosListParams extends ListParams {
 
 /* ─────────────────────────── Карта (A6) ─────────────────────────── */
 
-/** Маркер точки на карте. */
+/** Маркер точки на карте. `blockReason` — отдельная ось от `status`. */
 export interface MapPoint {
   id: string;
-  name: string;
+  name: string | null;
   lat: number;
   lng: number;
   status: PointStatus;
   hasDebt: boolean;
+  salesRepId: string | null;
+  region: string | null;
+  blockReason: string | null;
+  [k: string]: unknown;
 }
 
 /** Маркер координаты визита. */
@@ -188,12 +196,12 @@ export interface ShiftLastGeo {
 /** Элемент списка смен (GET /shifts). */
 export interface ShiftListItem {
   id: string;
-  salesRep: SalesRepRef;
+  salesRep: SalesRepRef | null;
   status: 'active' | 'closed';
   startedAt: string;
   endedAt: string | null;
   visitsDone: number;
-  lastGeo: ShiftLastGeo;
+  lastGeo: ShiftLastGeo | null;
   [k: string]: unknown;
 }
 
@@ -203,8 +211,8 @@ export interface ShiftVisitBrief {
   startedAt: string;
   endedAt: string | null;
   durationSec: number;
-  point: PointRef;
-  visitType: VisitType;
+  point: PointRef | null;
+  visitType: VisitType | null;
   photoCount: number;
   suspicious: boolean;
 }
@@ -220,7 +228,7 @@ export interface ShiftTrackPoint {
   lat: number;
   lng: number;
   at: string;
-  accuracy: number;
+  accuracy: number | null;
 }
 
 /** Геотрек смены (GET /shifts/:id/track). */

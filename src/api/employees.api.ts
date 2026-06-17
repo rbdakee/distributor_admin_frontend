@@ -16,7 +16,8 @@ import type { ListParams, Paginated, PointStatus, TrainingStatus, UserStatus } f
 /** Блок обучения сотрудника (название + статус + балл). */
 export interface TrainingBlock {
   name: string;
-  status: TrainingStatus;
+  /** Статус блока; живой бэкенд может вернуть `null` — нормализуется через `getTrainingStatus`. */
+  status: TrainingStatus | null;
   /** Балл 0..100 или null (блок не пройден/не начат). */
   score: number | null;
   [k: string]: unknown;
@@ -24,7 +25,8 @@ export interface TrainingBlock {
 
 /** Сводка обучения сотрудника. В списке — только `status`; в карточке — ещё `blocks`. */
 export interface EmployeeTraining {
-  status: TrainingStatus;
+  /** Статус обучения; живой бэкенд может вернуть `null` — нормализуется через `getTrainingStatus`. */
+  status: TrainingStatus | null;
   blocks?: TrainingBlock[];
   [k: string]: unknown;
 }
@@ -47,8 +49,8 @@ export interface EmployeeStats {
 /** Закрепление точки за сотрудником (для карточки A12). */
 export interface EmployeeAssignment {
   id: string;
-  name: string;
-  region: string;
+  name: string | null;
+  region: string | null;
   status: PointStatus;
   hasDebt: boolean;
   [k: string]: unknown;
@@ -57,9 +59,9 @@ export interface EmployeeAssignment {
 /** Элемент списка сотрудников (A11). */
 export interface EmployeeListItem {
   id: string;
-  fullName: string;
+  fullName: string | null;
   status: UserStatus;
-  supervisorName: string;
+  supervisorName: string | null;
   pointsCount: number;
   stats: EmployeeStats;
   training: EmployeeTraining;
@@ -69,9 +71,9 @@ export interface EmployeeListItem {
 /** Полная карточка сотрудника (A12). */
 export interface EmployeeCard {
   id: string;
-  fullName: string;
+  fullName: string | null;
   status: UserStatus;
-  supervisorName: string;
+  supervisorName: string | null;
   pointsCount: number;
   assignments: EmployeeAssignment[];
   stats: EmployeeStats;

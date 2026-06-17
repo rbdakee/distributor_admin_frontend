@@ -23,6 +23,8 @@ interface UserSelectProps {
   loading?: boolean;
   id?: string;
   'aria-invalid'?: boolean;
+  /** Сообщение в пустом списке (без withAll и без опций). По умолчанию «Нет данных». */
+  emptyLabel?: string;
 }
 
 /**
@@ -40,6 +42,7 @@ export function UserSelect({
   loading,
   id,
   'aria-invalid': ariaInvalid,
+  emptyLabel = 'Нет данных',
 }: UserSelectProps) {
   const current = value && value.length > 0 ? value : withAll ? ALL_VALUE : undefined;
 
@@ -54,6 +57,13 @@ export function UserSelect({
       </SelectTrigger>
       <SelectContent>
         {withAll && <SelectItem value={ALL_VALUE}>{allLabel}</SelectItem>}
+        {/* Пустой список без «Все»: показываем заглушку вместо пустой панели */}
+        {!withAll && loading && (
+          <div className="px-3 py-2 text-sm text-muted-foreground">Загрузка…</div>
+        )}
+        {!withAll && !loading && options.length === 0 && (
+          <div className="px-3 py-2 text-sm text-muted-foreground">{emptyLabel}</div>
+        )}
         {options.map((opt) => (
           <SelectItem key={opt.id} value={opt.id}>
             {opt.label}

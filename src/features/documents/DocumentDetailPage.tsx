@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Table, TBody, Td, Th, THead, Tr } from '@/components/ui/table';
-import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { EmptyState } from '@/components/feedback/EmptyState';
@@ -27,8 +26,9 @@ import { formatDateTime } from '@/lib/date';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, isAdmin, isWarehouse } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
-import { useDocument, useCorrectDocument, useResendDocument } from './queries';
+import { useDocument, useResendDocument } from './queries';
 import { ProcessOrderDialog } from './ProcessOrderDialog';
+import { DocumentCorrectDialog } from './DocumentCorrectDialog';
 
 /** Карточка-секция карточки документа. */
 function Section({
@@ -58,7 +58,6 @@ export function DocumentDetailPage() {
   const role = getRole(useAuthStore((s) => s.user));
 
   const { data, isLoading, isError, error, refetch } = useDocument(id);
-  const correct = useCorrectDocument();
   const resend = useResendDocument();
 
   const [correcting, setCorrecting] = useState(false);
@@ -92,17 +91,7 @@ export function DocumentDetailPage() {
   const canResend =
     (isAdmin(role) || isWarehouse(role)) &&
     (doc.syncStatus === 'error' || doc.syncStatus === 'offline');
-  const busy = correct.isPending || resend.isPending;
-
-  async function handleCorrect(reason?: string) {
-    try {
-      await correct.mutateAsync({ id: doc.id, dto: { reason: reason ?? '' } });
-      toast.success('Документ скорректирован');
-      setCorrecting(false);
-    } catch (err) {
-      toastApiError(err);
-    }
-  }
+  const busy = resend.isPending;
 
   async function handleResend() {
     try {
@@ -282,18 +271,10 @@ export function DocumentDetailPage() {
       </Section>
 
       {/* ─── Диалоги ─── */}
-      <ConfirmDialog
+      <DocumentCorrectDialog
         open={correcting}
-        onOpenChange={(v) => !v && setCorrecting(false)}
-        title="Скорректировать документ?"
-        description="Корректировка создаст движение коррекции и запись в журнале аудита. Основание обязательно."
-        confirmLabel="Скорректировать"
-        withReason
-        reasonRequired
-        reasonLabel="Основание"
-        reasonPlaceholder="Причина корректировки"
-        loading={correct.isPending}
-        onConfirm={(reason) => void handleCorrect(reason)}
+        onOpenChange={setCorrecting}
+        doc={doc}
       />
 
       {isOrder && (

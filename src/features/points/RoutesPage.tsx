@@ -73,7 +73,7 @@ export function RoutesPage() {
   // Точки территории выбранного ТП (для добавления в маршрут).
   const territoryQuery = useQuery({
     queryKey: ['points', 'territory', salesRepId] as const,
-    queryFn: () => pointsApi.list({ salesRepId, status: 'active', limit: 200 }),
+    queryFn: () => pointsApi.list({ salesRepId, status: 'active', limit: 100 }),
     enabled: Boolean(allowed && salesRepId),
     staleTime: 60_000,
   });

@@ -1,8 +1,9 @@
 import { setupWorker } from 'msw/browser';
-import { handlers } from './handlers';
+import { browserHandlers } from './handlers';
 
 /**
- * Браузерный MSW-воркер для dev-режима. Перехватывает ТОЛЬКО полевые эндпоинты
- * Wave 3 (см. handlers); живые домены (:3100) проходят мимо через `bypass`.
+ * Браузерный MSW-воркер для dev-режима. Перехватывает ТОЛЬКО домены без живого
+ * бэка (Wave 5: training/sync/audit — см. browserHandlers). Все готовые домены
+ * проходят мимо на живой `:3100` через `onUnhandledRequest: 'bypass'`.
  */
-export const worker = setupWorker(...handlers);
+export const worker = setupWorker(...browserHandlers);

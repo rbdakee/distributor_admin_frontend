@@ -1,4 +1,4 @@
-import type { UserStatus } from '@/api/types';
+import type { TrainingStatus, UserStatus } from '@/api/types';
 
 /**
  * Хелперы раздела «Сотрудники» (A11–A12). Чистые функции форматирования/признаков.
@@ -37,4 +37,13 @@ export function formatDurationSec(sec: number | undefined): string {
 /** Балл блока обучения → «N / 100» или «—». */
 export function formatScore(score: number | null | undefined): string {
   return score == null ? '—' : `${score} / 100`;
+}
+
+/**
+ * Нормализует статус обучения к одному из допустимых значений TrainingStatus.
+ * Живой бэкенд может вернуть `null` (обучение не назначено) — трактуем как `'not_started'`.
+ */
+export function getTrainingStatus(status: TrainingStatus | null | undefined): TrainingStatus {
+  if (status === 'in_progress' || status === 'passed') return status;
+  return 'not_started';
 }

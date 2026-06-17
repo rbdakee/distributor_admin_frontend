@@ -25,7 +25,7 @@ export interface TrackPoint {
   lat: number;
   lng: number;
   at?: string;
-  accuracy?: number;
+  accuracy?: number | null;
 }
 
 /** Маркер точки маршрута (доп. слой). */

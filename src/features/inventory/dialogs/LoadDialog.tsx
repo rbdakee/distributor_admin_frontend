@@ -141,6 +141,10 @@ export function LoadDialog({ open, onOpenChange, repId }: LoadDialogProps) {
                       <SelectValue placeholder={products.isLoading ? 'Загрузка…' : 'Выберите товар'} />
                     </SelectTrigger>
                     <SelectContent>
+                      {/* Пустой список товаров — заглушка вместо пустой панели */}
+                      {!products.isLoading && productOptions.length === 0 && (
+                        <div className="px-3 py-2 text-sm text-muted-foreground">Нет товаров</div>
+                      )}
                       {productOptions.map((o) => (
                         <SelectItem key={o.id} value={o.id}>
                           {o.label}

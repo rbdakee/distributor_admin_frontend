@@ -28,6 +28,7 @@ import { formatMinorToTenge } from '@/lib/money';
 import { formatDateTime } from '@/lib/date';
 import { toastApiError } from '@/lib/errors';
 import { getRole, isAdmin } from '@/lib/scope';
+import { refLabel } from '@/lib/ref';
 import { useAuthStore } from '@/features/auth/store';
 import { useCashRefunds, useTakeRefund, useFulfillRefund, useRejectRefund } from './queries';
 import { CASH_REFUND_METHODS, cashRefundMethodLabel } from './lib';
@@ -74,8 +75,8 @@ export function CashRefundsPage() {
     if (!q) return all;
     return all.filter(
       (r) =>
-        r.point.name.toLowerCase().includes(q) ||
-        r.salesRep.fullName.toLowerCase().includes(q) ||
+        refLabel(r.point).toLowerCase().includes(q) ||
+        refLabel(r.salesRep).toLowerCase().includes(q) ||
         r.reason.toLowerCase().includes(q),
     );
   }, [data, search]);
@@ -128,7 +129,7 @@ export function CashRefundsPage() {
       {
         id: 'point',
         header: 'Точка',
-        cell: ({ row }) => <span className="text-sm font-medium">{row.original.point.name}</span>,
+        cell: ({ row }) => <span className="text-sm font-medium">{refLabel(row.original.point)}</span>,
       },
       {
         id: 'amount',

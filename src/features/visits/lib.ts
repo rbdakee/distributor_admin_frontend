@@ -1,5 +1,6 @@
 import type { VisitType } from '@/api/types';
 import type { ChecklistAnswer, SalesRepRef } from '@/api/visits.api';
+import { refLabel } from '@/lib/ref';
 import { visitTypeMap } from '@/components/status/statusMaps';
 
 /**
@@ -55,13 +56,18 @@ export interface RepOption {
 
 /**
  * Уникальные ТП из загруженной страницы — для Select-фильтра по ТП.
- * Имя приходит уже встроенным (salesRep.fullName), отдельный lookup не нужен.
+ * Имя приходит уже встроенным (salesRep.fullName); ref может быть null (вне скоупа)
+ * — такие записи пропускаем, имя резолвим через refLabel (фолбэк на «—»).
  */
-export function repOptionsFrom(items: Array<{ salesRep: SalesRepRef }> | undefined): RepOption[] {
+export function repOptionsFrom(
+  items: Array<{ salesRep: SalesRepRef | null }> | undefined,
+): RepOption[] {
   if (!items) return [];
   const map = new Map<string, string>();
   for (const it of items) {
-    if (it.salesRep && !map.has(it.salesRep.id)) map.set(it.salesRep.id, it.salesRep.fullName);
+    if (it.salesRep && !map.has(it.salesRep.id)) {
+      map.set(it.salesRep.id, refLabel(it.salesRep));
+    }
   }
   return [...map].map(([id, label]) => ({ id, label }));
 }

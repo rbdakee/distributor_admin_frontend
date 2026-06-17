@@ -15,6 +15,7 @@ import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import type { PhotosListParams } from '@/api/visits.api';
+import { refLabel } from '@/lib/ref';
 import { usePhotos } from './queries';
 import { PhotoGrid } from './components/PhotoGrid';
 import { repOptionsFrom } from './lib';
@@ -54,8 +55,8 @@ export function PhotosPage() {
     if (!q) return all;
     return all.filter(
       (p) =>
-        p.point.name.toLowerCase().includes(q) ||
-        p.salesRep.fullName.toLowerCase().includes(q),
+        refLabel(p.point).toLowerCase().includes(q) ||
+        refLabel(p.salesRep).toLowerCase().includes(q),
     );
   }, [data, search]);
 

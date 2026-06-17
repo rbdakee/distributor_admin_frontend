@@ -36,9 +36,11 @@ const CODE_MESSAGES: Record<string, string> = {
   INSUFFICIENT_VAN_STOCK: 'Недостаточно товара у ТП',
   INSUFFICIENT_CASH: 'Недостаточно наличных у ТП',
 
-  /* ─── Обработка заказа ─── */
+  /* ─── Обработка заказа / денежные возвраты ─── */
   ORDER_ALREADY_SHIPPED: 'Заказ уже отгружен',
   ORDER_NOT_NEW: 'Заказ не в статусе «Новый»',
+  /** Общая доменная валидация статус-машины (возвраты, переходы состояний). */
+  VALIDATION: 'Действие недоступно в текущем статусе',
 
   /* ─── Визит / чекап ─── */
   CHECKUP_REQUIRED: 'Чекап не выполнен — действие недоступно',
@@ -63,6 +65,9 @@ const CODE_MESSAGES: Record<string, string> = {
   VISIT_NOT_FOUND: 'Визит не найден',
   SHIFT_NOT_FOUND: 'Смена не найдена',
   EMPLOYEE_NOT_FOUND: 'Сотрудник не найден',
+  DOCUMENT_NOT_FOUND: 'Документ не найден',
+  ORDER_NOT_FOUND: 'Заказ не найден',
+  CASH_REFUND_NOT_FOUND: 'Запрос на возврат не найден',
 };
 
 /** Фолбэк по HTTP-коду, когда домен-код отсутствует. */

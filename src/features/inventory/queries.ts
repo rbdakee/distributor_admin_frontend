@@ -45,8 +45,8 @@ export function useVanReconciliation(repId: string | undefined) {
 /** Лёгкий список товаров каталога — для селектов в диалогах загрузки/сдачи/корректировки. */
 export function useProductsLookup(enabled = true) {
   return useQuery<Paginated<Product>>({
-    queryKey: ['products', 'lookup', { limit: 200 }] as const,
-    queryFn: () => catalogApi.listProducts({ limit: 200 }),
+    queryKey: ['products', 'lookup', { limit: 100 }] as const,
+    queryFn: () => catalogApi.listProducts({ limit: 100 }),
     enabled,
     staleTime: 60_000,
   });

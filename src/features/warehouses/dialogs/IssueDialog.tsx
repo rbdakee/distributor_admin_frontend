@@ -121,6 +121,10 @@ export function IssueDialog({ open, onOpenChange, warehouseId }: IssueDialogProp
             </SelectTrigger>
             <SelectContent>
               {/* TODO(P2): replace with backend-embedded name when P2 lands */}
+              {/* Пустой список ТП — заглушка вместо пустой панели */}
+              {!reps.isLoading && (reps.data?.data ?? []).length === 0 && (
+                <div className="px-3 py-2 text-sm text-muted-foreground">Нет данных</div>
+              )}
               {(reps.data?.data ?? []).map((u) => (
                 <SelectItem key={u.id} value={u.id}>
                   {getUserFullName(u)}
@@ -150,6 +154,10 @@ export function IssueDialog({ open, onOpenChange, warehouseId }: IssueDialogProp
                       <SelectValue placeholder={products.isLoading ? 'Загрузка…' : 'Товар'} />
                     </SelectTrigger>
                     <SelectContent>
+                      {/* Пустой список товаров — заглушка вместо пустой панели */}
+                      {!products.isLoading && productOptions.length === 0 && (
+                        <div className="px-3 py-2 text-sm text-muted-foreground">Нет товаров</div>
+                      )}
                       {productOptions.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.label}

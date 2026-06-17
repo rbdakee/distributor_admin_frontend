@@ -4,6 +4,7 @@ import type { VisitListItem } from '@/api/visits.api';
 import { VisitTypeBadge, SyncStatusBadge } from '@/components/status/badges';
 import { formatDateTime } from '@/lib/date';
 import { cn } from '@/lib/cn';
+import { refLabel } from '@/lib/ref';
 import { formatDuration } from '../lib';
 
 interface VisitsListProps {
@@ -41,7 +42,7 @@ export function VisitsList({
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">{formatDateTime(v.startedAt)}</span>
-              <VisitTypeBadge value={v.visitType} />
+              {v.visitType && <VisitTypeBadge value={v.visitType} />}
               {v.suspicious && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
                   <ShieldAlert className="size-3.5" aria-hidden="true" />
@@ -55,9 +56,9 @@ export function VisitsList({
 
             {(showPoint || showRep) && (
               <div className="mt-1 min-w-0 text-sm">
-                {showPoint && <span className="truncate font-medium">{v.point.name}</span>}
+                {showPoint && <span className="truncate font-medium">{refLabel(v.point)}</span>}
                 {showPoint && showRep && <span className="text-muted-foreground"> · </span>}
-                {showRep && <span className="text-muted-foreground">{v.salesRep.fullName}</span>}
+                {showRep && <span className="text-muted-foreground">{refLabel(v.salesRep)}</span>}
               </div>
             )}
 

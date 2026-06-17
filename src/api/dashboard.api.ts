@@ -1,6 +1,5 @@
 import { http } from './http';
 import { DASHBOARD } from './endpoints';
-import type { AgingBucket } from './types';
 
 /* ─────────────────────────── DTO раздела «Дашборд дня» (A2) ───────────────────────────
  * Источник правды по форме — endpoints_admin.md §2 (read-side агрегат дня) и
@@ -32,12 +31,12 @@ export interface DashboardSync {
   errors: number;
 }
 
-/** Дебиторка дня + распределение по aging-бакетам (minor-строки). */
+/** Дебиторка дня + распределение по aging-бакетам (minor-строки). Ключи — динамические из company-config. */
 export interface DashboardReceivables {
   totalMinor: string;
   overdueMinor: string;
   debtors: number;
-  aging: Record<AgingBucket, string>;
+  aging: Record<string, string>;
 }
 
 /** Наличные «у ТП к сдаче». */
@@ -73,8 +72,10 @@ export interface DashboardDto {
   receivables: DashboardReceivables;
   cashAtReps: DashboardCashAtReps;
   vanGoods: DashboardVanGoods;
-  leaderOfDay: DashboardLeader;
-  trainingNotPassed: number;
+  /** Лидер дня — null если данных нет (Wave 5). */
+  leaderOfDay: DashboardLeader | null;
+  /** Число не прошедших обучение — null если заглушка Wave 5. */
+  trainingNotPassed: number | null;
 }
 
 /** Query-параметры запроса дашборда (дата за день). */

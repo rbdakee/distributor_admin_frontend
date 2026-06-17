@@ -28,6 +28,7 @@ import { formatMinorToTenge } from '@/lib/money';
 import { formatDateTime } from '@/lib/date';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, isAdmin, isSupervisor } from '@/lib/scope';
+import { refLabel } from '@/lib/ref';
 import { useAuthStore } from '@/features/auth/store';
 import { useVisit, useFlagVisit, useUnflagVisit } from './queries';
 import { PhotoThumb } from './components/PhotoThumb';
@@ -91,7 +92,7 @@ export function VisitDetailPage() {
   }
 
   const visit: VisitDetail = data;
-  const light = isLightVisit(visit.visitType);
+  const light = visit.visitType ? isLightVisit(visit.visitType) : false;
   const busy = flag.isPending || unflag.isPending;
 
   async function handleFlag() {
@@ -123,9 +124,9 @@ export function VisitDetailPage() {
           <ArrowLeft />
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold sm:text-2xl">
-          {visit.point.name}
+          {refLabel(visit.point)}
         </h1>
-        <VisitTypeBadge value={visit.visitType} />
+        {visit.visitType && <VisitTypeBadge value={visit.visitType} />}
         <SyncStatusBadge status={visit.syncStatus} />
         {visit.suspicious && (
           <Badge tone="danger">
@@ -134,7 +135,7 @@ export function VisitDetailPage() {
           </Badge>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">{visit.salesRep.fullName}</p>
+      <p className="text-sm text-muted-foreground">{refLabel(visit.salesRep)}</p>
 
       {/* Действия модерации (admin/supervisor) */}
       {canModerate && (
@@ -189,7 +190,7 @@ export function VisitDetailPage() {
         {/* Мини-карта entry/exit */}
         <Section title="Гео визита" icon={Timer}>
           <MiniMap
-            entry={visit.entryGeo}
+            entry={visit.entryGeo ?? undefined}
             exit={visit.exitGeo ?? undefined}
             className="h-56"
           />

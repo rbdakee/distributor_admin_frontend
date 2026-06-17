@@ -212,9 +212,11 @@ export function DashboardPage() {
               title="Лидер дня"
               icon={Trophy}
               value={
-                <span className="text-lg font-semibold">{data.leaderOfDay.fullName}</span>
+                <span className="text-lg font-semibold">
+                  {data.leaderOfDay?.fullName ?? '—'}
+                </span>
               }
-              hint={`продажи ${formatMinorToTenge(data.leaderOfDay.salesMinor)}`}
+              hint={data.leaderOfDay ? `продажи ${formatMinorToTenge(data.leaderOfDay.salesMinor)}` : '—'}
               onClick={() => navigate('/employees')}
             />
 
@@ -222,9 +224,9 @@ export function DashboardPage() {
             <WidgetCard
               title="Не прошли обучение"
               icon={GraduationCap}
-              value={data.trainingNotPassed}
+              value={data.trainingNotPassed ?? '—'}
               hint="сотрудников"
-              alert={data.trainingNotPassed > 0}
+              alert={(data.trainingNotPassed ?? 0) > 0}
               onClick={() => navigate('/employees')}
             />
           </div>

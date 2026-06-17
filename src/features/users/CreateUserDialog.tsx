@@ -288,6 +288,10 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
                           />
                         </SelectTrigger>
                         <SelectContent>
+                          {/* Пустой список супервайзеров — заглушка вместо пустой панели */}
+                          {!supervisorsQuery.isLoading && supervisors.length === 0 && (
+                            <div className="px-3 py-2 text-sm text-muted-foreground">Нет данных</div>
+                          )}
                           {supervisors.map((sv) => (
                             <SelectItem key={sv.id} value={sv.id}>
                               {getUserFullName(sv)}

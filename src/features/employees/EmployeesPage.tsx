@@ -22,7 +22,7 @@ import { cn } from '@/lib/cn';
 import type { UserStatus } from '@/api/types';
 import type { EmployeeListItem, EmployeesListParams } from '@/api/employees.api';
 import { useEmployees } from './queries';
-import { EMPLOYEE_STATUSES, employeeStatusLabel, isPositiveMinor } from './lib';
+import { EMPLOYEE_STATUSES, employeeStatusLabel, getTrainingStatus, isPositiveMinor } from './lib';
 
 const LIMIT = 50;
 const STATUS_ALL = '__all__';
@@ -64,7 +64,7 @@ export function EmployeesPage() {
     const all = data?.data ?? [];
     const q = search.trim().toLowerCase();
     if (!q) return all;
-    return all.filter((e) => e.fullName.toLowerCase().includes(q));
+    return all.filter((e) => (e.fullName ?? '').toLowerCase().includes(q));
   }, [data, search]);
 
   function resetFilters() {
@@ -139,7 +139,7 @@ export function EmployeesPage() {
       {
         id: 'training',
         header: 'Обучение',
-        cell: ({ row }) => <TrainingStatusBadge status={row.original.training.status} />,
+        cell: ({ row }) => <TrainingStatusBadge status={getTrainingStatus(row.original.training.status)} />,
       },
     ],
     [],
@@ -177,7 +177,7 @@ export function EmployeesPage() {
           </span>
         </div>
         <div>
-          <TrainingStatusBadge status={e.training.status} />
+          <TrainingStatusBadge status={getTrainingStatus(e.training.status)} />
         </div>
       </div>
     );

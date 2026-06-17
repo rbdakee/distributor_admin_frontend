@@ -21,7 +21,7 @@ import type {
   TrainingBlock,
 } from '@/api/employees.api';
 import { useEmployee } from './queries';
-import { formatDurationSec, formatScore, isPositiveMinor } from './lib';
+import { formatDurationSec, formatScore, getTrainingStatus, isPositiveMinor } from './lib';
 
 /** Строка «метка: значение» (как в CashDetailPage). `warn` — акцент-подсветка. */
 function StatRow({
@@ -142,7 +142,7 @@ function TrainingSection({ card }: { card: EmployeeCard }) {
   return (
     <Section title="Обучение" icon={GraduationCap}>
       <div className="mb-3">
-        <TrainingStatusBadge status={card.training.status} />
+        <TrainingStatusBadge status={getTrainingStatus(card.training.status)} />
       </div>
       {blocks.length === 0 ? (
         <p className="text-sm text-muted-foreground">Нет данных по блокам обучения.</p>
@@ -158,7 +158,7 @@ function TrainingSection({ card }: { card: EmployeeCard }) {
                 <span className="tabular-nums text-xs text-muted-foreground">
                   {formatScore(b.score)}
                 </span>
-                <TrainingStatusBadge status={b.status} />
+                <TrainingStatusBadge status={getTrainingStatus(b.status)} />
               </div>
             </li>
           ))}
@@ -210,7 +210,7 @@ export function EmployeeDetailPage() {
   const { data, isLoading, isError, error, refetch } = useEmployee(id);
 
   /* ─── Шапка с кнопкой «назад» (общая для всех состояний) ─── */
-  const header = (title: string, status?: EmployeeCard['status']) => (
+  const header = (title: string | null, status?: EmployeeCard['status']) => (
     <div className="flex flex-wrap items-center gap-2">
       <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Назад">
         <ArrowLeft />

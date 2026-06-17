@@ -1,13 +1,9 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatMinorToTenge } from '@/lib/money';
 import type { DashboardReceivables } from '@/api/dashboard.api';
-import type { AgingBucket } from '@/api/types';
 
-/** Порядок aging-бакетов на оси (от свежих к просроченным). */
-const BUCKET_ORDER: AgingBucket[] = ['0-7', '8-14', '15-30', '31-60', '60+'];
-
-/** Подписи бакетов под осью (дни). */
-const BUCKET_LABELS: Record<AgingBucket, string> = {
+/** Известные подписи бакетов (дни). Неизвестные ключи отображаются «как есть» (fallback). */
+const BUCKET_LABELS: Record<string, string> = {
   '0-7': '0–7',
   '8-14': '8–14',
   '15-30': '15–30',
@@ -54,8 +50,9 @@ function AgingTooltip({
  * показываем в тултипе. Цвет столбцов — токен темы `hsl(var(--warning))`.
  */
 export function AgingChart({ aging }: { aging: DashboardReceivables['aging'] }) {
-  const data: AgingDatum[] = BUCKET_ORDER.map((b) => {
-    const minor = aging[b] ?? '0';
+  // Бакеты берём динамически из Object.entries (порядок вставки бэкенда).
+  // Неизвестные ключи отображаются «как есть» (fallback из BUCKET_LABELS).
+  const data: AgingDatum[] = Object.entries(aging).map(([b, minor]) => {
     // Number(BigInt(minor)/100n) — безопасно для отображения (суммы не превышают 2^53).
     let tenge = 0;
     try {
@@ -63,7 +60,7 @@ export function AgingChart({ aging }: { aging: DashboardReceivables['aging'] }) 
     } catch {
       tenge = 0;
     }
-    return { bucket: BUCKET_LABELS[b], tenge, minor };
+    return { bucket: BUCKET_LABELS[b] ?? b, tenge, minor };
   });
 
   const empty = data.every((d) => d.tenge === 0);

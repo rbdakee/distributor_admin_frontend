@@ -4,8 +4,8 @@ import { cn } from '@/lib/cn';
 
 interface PhotoThumbProps {
   url: string;
-  /** Тип фото — в alt и подписи. */
-  photoType: string;
+  /** Тип фото — в alt и подписи. null → пустая строка (плейсхолдер). */
+  photoType: string | null;
   /** Классы контейнера (по умолчанию квадрат). */
   className?: string;
 }
@@ -32,7 +32,7 @@ export function PhotoThumb({ url, photoType, className }: PhotoThumbProps) {
       ) : (
         <img
           src={url}
-          alt={photoType}
+          alt={photoType ?? ''}
           loading="lazy"
           onError={() => setFailed(true)}
           className="h-full w-full object-cover"

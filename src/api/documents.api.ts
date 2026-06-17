@@ -25,13 +25,13 @@ import type {
 /** Ссылка на ТП {id, fullName} (вложена рядом со ссылкой). */
 export interface SalesRepRef {
   id: string;
-  fullName: string;
+  fullName: string | null;
 }
 
 /** Ссылка на точку {id, name} (вложена рядом со ссылкой). */
 export interface PointRef {
   id: string;
-  name: string;
+  name: string | null;
 }
 
 /**
@@ -125,8 +125,15 @@ export interface DocumentsListParams extends ListParams {
   warehouseId?: string;
 }
 
-/** Тело POST /documents/:id/correct — основание обязательно (иначе 422 REASON_REQUIRED). */
+/** Тело POST /documents/:id/correct — реестр + знаковая дельта + основание (иначе 422). */
 export interface CorrectDto {
+  /** Реестр, в который пишется корректировка. */
+  registry: 'receivable' | 'van' | 'cash';
+  /** Товар (обязателен при registry='van'; иначе null). */
+  productId?: string | null;
+  /** Знаковая дельта в minor-единицах (целое строкой, может быть отрицательной). */
+  deltaMinor: string;
+  /** Основание (обязательно — попадает в аудит). */
   reason: string;
 }
 

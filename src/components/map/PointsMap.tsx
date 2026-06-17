@@ -25,7 +25,7 @@ export interface PointMapItem {
   id: string;
   lat: number;
   lng: number;
-  name?: string;
+  name?: string | null;
   status?: PointStatus;
   hasDebt?: boolean;
 }

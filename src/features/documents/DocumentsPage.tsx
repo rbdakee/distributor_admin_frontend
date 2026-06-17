@@ -23,6 +23,7 @@ import type { DocType } from '@/api/types';
 import type { DocumentListItem, DocumentsListParams } from '@/api/documents.api';
 import { formatMinorToTenge } from '@/lib/money';
 import { formatDateTime } from '@/lib/date';
+import { refLabel } from '@/lib/ref';
 import { useDocuments } from './queries';
 import { DOC_TYPE_TABS } from './lib';
 
@@ -70,7 +71,7 @@ export function DocumentsPage() {
   // Опции ТП — уникальные из загруженной страницы (имя встроено).
   const repOptions = useMemo(() => {
     const map = new Map<string, string>();
-    for (const d of data?.data ?? []) map.set(d.salesRep.id, d.salesRep.fullName);
+    for (const d of data?.data ?? []) map.set(d.salesRep.id, refLabel(d.salesRep));
     return [...map.entries()].map(([id, label]) => ({ id, label }));
   }, [data]);
 
@@ -81,8 +82,8 @@ export function DocumentsPage() {
     if (!q) return all;
     return all.filter(
       (d) =>
-        d.point.name.toLowerCase().includes(q) ||
-        d.salesRep.fullName.toLowerCase().includes(q),
+        refLabel(d.point).toLowerCase().includes(q) ||
+        refLabel(d.salesRep).toLowerCase().includes(q),
     );
   }, [data, search]);
 
@@ -116,13 +117,13 @@ export function DocumentsPage() {
       {
         id: 'point',
         header: 'Точка',
-        cell: ({ row }) => <span className="text-sm font-medium">{row.original.point.name}</span>,
+        cell: ({ row }) => <span className="text-sm font-medium">{refLabel(row.original.point)}</span>,
       },
       {
         id: 'rep',
         header: 'ТП',
         cell: ({ row }) => (
-          <span className="text-sm text-muted-foreground">{row.original.salesRep.fullName}</span>
+          <span className="text-sm text-muted-foreground">{refLabel(row.original.salesRep)}</span>
         ),
       },
       {
@@ -152,10 +153,10 @@ export function DocumentsPage() {
     return (
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-medium">{d.point.name}</span>
+          <span className="font-medium">{refLabel(d.point)}</span>
           <span className="tabular-nums text-sm font-medium">{formatMinorToTenge(d.totalMinor)}</span>
         </div>
-        <div className="text-sm text-muted-foreground">{d.salesRep.fullName}</div>
+        <div className="text-sm text-muted-foreground">{refLabel(d.salesRep)}</div>
         <div className="flex flex-wrap items-center gap-1.5">
           <DocTypeBadge value={d.docType} />
           <SyncStatusBadge status={d.syncStatus} />

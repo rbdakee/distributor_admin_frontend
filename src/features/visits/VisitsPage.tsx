@@ -21,6 +21,7 @@ import { VisitTypeBadge, SyncStatusBadge } from '@/components/status/badges';
 import type { VisitType } from '@/api/types';
 import type { VisitListItem, VisitsListParams } from '@/api/visits.api';
 import { formatDateTime } from '@/lib/date';
+import { refLabel } from '@/lib/ref';
 import { useVisits } from './queries';
 import { VisitsList } from './components/VisitsList';
 import { formatDuration, repOptionsFrom, VISIT_TYPES, visitTypeLabel } from './lib';
@@ -70,8 +71,8 @@ export function VisitsPage() {
     if (!q) return all;
     return all.filter(
       (v) =>
-        v.salesRep.fullName.toLowerCase().includes(q) ||
-        v.point.name.toLowerCase().includes(q),
+        refLabel(v.salesRep).toLowerCase().includes(q) ||
+        refLabel(v.point).toLowerCase().includes(q),
     );
   }, [data, search]);
 
@@ -96,17 +97,17 @@ export function VisitsPage() {
       {
         id: 'rep',
         header: 'ТП',
-        cell: ({ row }) => <span className="text-sm">{row.original.salesRep.fullName}</span>,
+        cell: ({ row }) => <span className="text-sm">{refLabel(row.original.salesRep)}</span>,
       },
       {
         id: 'point',
         header: 'Точка',
-        cell: ({ row }) => <span className="text-sm font-medium">{row.original.point.name}</span>,
+        cell: ({ row }) => <span className="text-sm font-medium">{refLabel(row.original.point)}</span>,
       },
       {
         id: 'type',
         header: 'Тип',
-        cell: ({ row }) => <VisitTypeBadge value={row.original.visitType} />,
+        cell: ({ row }) => row.original.visitType ? <VisitTypeBadge value={row.original.visitType} /> : null,
       },
       {
         id: 'duration',

@@ -22,11 +22,16 @@ import { formatDuration } from './lib';
 
 const ALL = '__all__';
 
+import { refLabel } from '@/lib/ref';
+import type { SalesRepRef } from '@/api/visits.api';
+
 /** Селект ТП из списка смен (имя ТП встроено). */
-function repOptionsFromShifts(shifts: Array<{ salesRep: { id: string; fullName: string } }> | undefined) {
+function repOptionsFromShifts(shifts: Array<{ salesRep: SalesRepRef | null }> | undefined) {
   if (!shifts) return [] as Array<{ id: string; label: string }>;
   const map = new Map<string, string>();
-  for (const s of shifts) if (!map.has(s.salesRep.id)) map.set(s.salesRep.id, s.salesRep.fullName);
+  for (const s of shifts) {
+    if (s.salesRep && !map.has(s.salesRep.id)) map.set(s.salesRep.id, refLabel(s.salesRep));
+  }
   return [...map].map(([id, label]) => ({ id, label }));
 }
 
@@ -180,7 +185,7 @@ export function MapPage() {
                 <SelectItem value={ALL}>Не выбрано</SelectItem>
                 {shiftItems.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {s.salesRep.fullName} · {s.status === 'active' ? 'активна' : 'закрыта'}
+                    {refLabel(s.salesRep)} · {s.status === 'active' ? 'активна' : 'закрыта'}
                   </SelectItem>
                 ))}
               </SelectContent>

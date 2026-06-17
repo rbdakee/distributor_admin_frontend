@@ -28,14 +28,23 @@ import {
   userStatusMap,
   visitTypeMap,
 } from './statusMaps';
+import { HelpCircle } from 'lucide-react';
 
-/** Базовый рендер бейджа из представления статуса. */
-function StatusBadge({ view, className }: { view: StatusView; className?: string }) {
-  const Icon = view.icon;
+/** Фолбэк-представление для любого неизвестного/отсутствующего значения. */
+const UNKNOWN_VIEW: StatusView = { label: '—', tone: 'neutral', icon: HelpCircle };
+
+/**
+ * Базовый рендер бейджа из представления статуса.
+ * Защита: если `view` оказался `undefined` (неизвестный ключ карты), показываем
+ * нейтральный бейдж «—» вместо краша `Cannot read properties of undefined (reading 'icon')`.
+ */
+function StatusBadge({ view, className }: { view: StatusView | undefined; className?: string }) {
+  const resolved = view ?? UNKNOWN_VIEW;
+  const Icon = resolved.icon;
   return (
-    <Badge tone={view.tone} className={className}>
+    <Badge tone={resolved.tone} className={className}>
       <Icon aria-hidden="true" />
-      {view.label}
+      {resolved.label}
     </Badge>
   );
 }

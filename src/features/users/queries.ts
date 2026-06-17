@@ -38,8 +38,8 @@ export function useUsersQuery(params: UsersListParams) {
  */
 export function useSalesRepsQuery(enabled = true) {
   return useQuery<Paginated<User>>({
-    queryKey: usersKeys.list({ roleId: ROLE_IDS.sales_rep, limit: 200 }),
-    queryFn: () => usersApi.list({ roleId: ROLE_IDS.sales_rep, limit: 200 }),
+    queryKey: usersKeys.list({ roleId: ROLE_IDS.sales_rep, limit: 100 }),
+    queryFn: () => usersApi.list({ roleId: ROLE_IDS.sales_rep, limit: 100 }),
     enabled,
     staleTime: 60_000,
   });
@@ -48,8 +48,8 @@ export function useSalesRepsQuery(enabled = true) {
 /** Лёгкий список супервайзеров — для селекта supervisorId при создании ТП. */
 export function useSupervisorsQuery(enabled = true) {
   return useQuery<Paginated<User>>({
-    queryKey: usersKeys.list({ roleId: ROLE_IDS.supervisor, limit: 200 }),
-    queryFn: () => usersApi.list({ roleId: ROLE_IDS.supervisor, limit: 200 }),
+    queryKey: usersKeys.list({ roleId: ROLE_IDS.supervisor, limit: 100 }),
+    queryFn: () => usersApi.list({ roleId: ROLE_IDS.supervisor, limit: 100 }),
     enabled,
     staleTime: 60_000,
   });
@@ -59,7 +59,7 @@ export function useSupervisorsQuery(enabled = true) {
 export function usePointsLookupQuery(enabled = true) {
   return useQuery({
     queryKey: ['points', 'lookup'] as const,
-    queryFn: () => pointsApi.list({ limit: 200 }),
+    queryFn: () => pointsApi.list({ limit: 100 }),
     enabled,
     staleTime: 60_000,
   });
@@ -69,7 +69,7 @@ export function usePointsLookupQuery(enabled = true) {
 export function useWarehousesLookupQuery(enabled = true) {
   return useQuery({
     queryKey: ['warehouses', 'lookup'] as const,
-    queryFn: () => warehousesApi.list({ limit: 200 }),
+    queryFn: () => warehousesApi.list({ limit: 100 }),
     enabled,
     staleTime: 60_000,
   });

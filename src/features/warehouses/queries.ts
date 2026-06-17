@@ -77,8 +77,8 @@ export function useWarehouseMovements(
 /** Лёгкий список товаров каталога — для строк выдачи/приёмки/корректировки. */
 export function useProductsLookup(enabled = true) {
   return useQuery<Paginated<Product>>({
-    queryKey: ['products', 'lookup', { limit: 200 }] as const,
-    queryFn: () => catalogApi.listProducts({ limit: 200 }),
+    queryKey: ['products', 'lookup', { limit: 100 }] as const,
+    queryFn: () => catalogApi.listProducts({ limit: 100 }),
     enabled,
     staleTime: 60_000,
   });
@@ -86,7 +86,7 @@ export function useProductsLookup(enabled = true) {
 
 /** Лёгкий список ТП (sales_rep) — для селекта salesRepId в выдаче. */
 export function useSalesRepsLookup(enabled = true) {
-  const params: ListParams = { roleId: ROLE_IDS.sales_rep, limit: 200 };
+  const params: ListParams = { roleId: ROLE_IDS.sales_rep, limit: 100 };
   return useQuery<Paginated<User>>({
     queryKey: ['users', 'list', params] as const,
     queryFn: () => usersApi.list(params),

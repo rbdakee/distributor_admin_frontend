@@ -58,7 +58,7 @@ export function usePoint(id: string | undefined) {
 
 /** Лёгкий список ТП (sales_rep) — для селекта salesRepId. */
 export function useSalesRepsLookup(enabled = true) {
-  const params: ListParams = { roleId: ROLE_IDS.sales_rep, limit: 200 };
+  const params: ListParams = { roleId: ROLE_IDS.sales_rep, limit: 100 };
   return useQuery<Paginated<User>>({
     queryKey: ['users', 'list', params] as const,
     queryFn: () => usersApi.list(params),
@@ -69,7 +69,7 @@ export function useSalesRepsLookup(enabled = true) {
 
 /** Лёгкий список супервайзеров — для селекта supervisorId. */
 export function useSupervisorsLookup(enabled = true) {
-  const params: ListParams = { roleId: ROLE_IDS.supervisor, limit: 200 };
+  const params: ListParams = { roleId: ROLE_IDS.supervisor, limit: 100 };
   return useQuery<Paginated<User>>({
     queryKey: ['users', 'list', params] as const,
     queryFn: () => usersApi.list(params),
@@ -80,7 +80,7 @@ export function useSupervisorsLookup(enabled = true) {
 
 /** Лёгкий список чек-листов — для селекта checklistId (read-only A27). */
 export function useChecklistsLookup(enabled = true) {
-  const params: ListParams = { limit: 200 };
+  const params: ListParams = { limit: 100 };
   return useQuery<Paginated<unknown>>({
     queryKey: ['checklists', 'lookup', params] as const,
     queryFn: () => checklistsApi.list(params),

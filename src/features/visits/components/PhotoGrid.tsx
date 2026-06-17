@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import type { PhotoFeedItem } from '@/api/visits.api';
 import { formatDateTime } from '@/lib/date';
 import { cn } from '@/lib/cn';
+import { refLabel } from '@/lib/ref';
 import { PhotoThumb } from './PhotoThumb';
 
 interface PhotoGridProps {
@@ -41,9 +42,9 @@ export function PhotoGrid({
           >
             <PhotoThumb url={p.url} photoType={p.photoType} />
             <div className="mt-2 space-y-0.5">
-              {showPoint && <div className="truncate text-sm font-medium">{p.point.name}</div>}
+              {showPoint && <div className="truncate text-sm font-medium">{refLabel(p.point)}</div>}
               {showRep && (
-                <div className="truncate text-xs text-muted-foreground">{p.salesRep.fullName}</div>
+                <div className="truncate text-xs text-muted-foreground">{refLabel(p.salesRep)}</div>
               )}
               <div className="text-xs text-muted-foreground">{formatDateTime(p.takenAt)}</div>
             </div>
