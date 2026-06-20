@@ -5,11 +5,6 @@ import {
   type EmployeeListItem,
   type EmployeesListParams,
 } from '@/api/employees.api';
-import {
-  trainingApi,
-  type TrainingProgressItem,
-  type TrainingProgressParams,
-} from '@/api/training.api';
 import type { Paginated } from '@/api/types';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
@@ -20,12 +15,6 @@ export const employeeKeys = {
   list: (params: EmployeesListParams) => [...employeeKeys.lists(), params] as const,
   details: () => [...employeeKeys.all, 'detail'] as const,
   detail: (id: string) => [...employeeKeys.details(), id] as const,
-};
-
-export const trainingKeys = {
-  all: ['training'] as const,
-  progresses: () => [...trainingKeys.all, 'progress'] as const,
-  progress: (params: TrainingProgressParams) => [...trainingKeys.progresses(), params] as const,
 };
 
 /* ─────────────────────────── Чтение ─────────────────────────── */
@@ -45,19 +34,5 @@ export function useEmployee(id: string | undefined) {
     queryKey: employeeKeys.detail(id ?? ''),
     queryFn: () => employeesApi.get(id as string),
     enabled: Boolean(id),
-  });
-}
-
-/**
- * Прогресс обучения ТП (§11). Источник истины для блоков карточка уже несёт в
- * `training.blocks`, поэтому этот хук — на случай, если понадобится отдельный список
- * прогресса; в A12 он опционален.
- */
-export function useTrainingProgress(params: TrainingProgressParams = {}, enabled = true) {
-  return useQuery<Paginated<TrainingProgressItem>>({
-    queryKey: trainingKeys.progress(params),
-    queryFn: () => trainingApi.progress(params),
-    enabled,
-    placeholderData: (prev) => prev,
   });
 }

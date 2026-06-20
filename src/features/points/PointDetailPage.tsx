@@ -92,7 +92,8 @@ export function PointDetailPage() {
     }
   }
 
-  function handleLimit(creditLimitMinor: string, reason?: string) {
+  function handleLimit(creditLimitMinor: string, reason: string) {
+    // K7: основание обязательно — диалог уже гарантирует непустой trimmed reason.
     void (async () => {
       try {
         await lifecycle.mutateAsync({ id: point.id, action: 'limit', creditLimitMinor, reason });

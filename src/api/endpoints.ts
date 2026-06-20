@@ -86,14 +86,12 @@ export const RECEIVABLES_SUMMARY = '/receivables/summary';
 export const RECEIVABLES_DEBTORS = '/receivables/debtors';
 export const receivablesPoint = (pointId: string) => `/receivables/points/${pointId}`;
 export const receivablesPointAdjust = (pointId: string) => `/receivables/points/${pointId}/adjust`;
-export const LIMITS = '/limits';
 
 /* ─────────────────────────── Склады и остатки (A21) ─────────────────────────── */
 export const WAREHOUSES = '/warehouses';
 export const warehouseById = (id: string) => `/warehouses/${id}`;
 export const warehouseStock = (id: string) => `/warehouses/${id}/stock`;
 export const warehouseMovements = (id: string) => `/warehouses/${id}/movements`;
-export const warehouseIssueRequests = (id: string) => `/warehouses/${id}/issue-requests`;
 export const warehouseIssue = (id: string) => `/warehouses/${id}/issue`;
 export const warehouseReceipt = (id: string) => `/warehouses/${id}/receipt`;
 export const warehouseCorrect = (id: string) => `/warehouses/${id}/correct`;
@@ -131,10 +129,6 @@ export const SYNC_ERRORS = '/sync/errors';
 export const syncErrorClose = (id: string) => `/sync/errors/${id}/close`;
 
 export const AUDIT = '/audit';
-
-/* ─────────────────────────── Обучение (read) ─────────────────────────── */
-export const TRAINING_PROGRESS = '/training/progress';
-export const TRAINING_CONFIG = '/training/config';
 
 /* ─────────────────────────── Выгрузки Excel/PDF (Wave 3+) ─────────────────────────── */
 export const EXPORTS = '/exports';

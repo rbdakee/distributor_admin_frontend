@@ -8,7 +8,6 @@ import { photosHandlers } from './photos';
 import { mapHandlers } from './map';
 import { shiftsHandlers } from './shifts';
 import { employeesHandlers } from './employees';
-import { trainingHandlers } from './training';
 import { syncHandlers } from './sync';
 import { auditHandlers } from './audit';
 
@@ -31,19 +30,17 @@ export const handlers: RequestHandler[] = [
   ...mapHandlers,
   ...shiftsHandlers,
   ...employeesHandlers,
-  ...trainingHandlers,
   ...syncHandlers,
   ...auditHandlers,
 ];
 
 /**
  * Браузерный (dev) набор — ТОЛЬКО домены, у которых бэка ещё нет (Wave 5):
- * training, sync-monitor, audit. Всё остальное dev-фронт берёт с живого `:3100`.
+ * sync-monitor, audit. Всё остальное dev-фронт берёт с живого `:3100`.
  * Снятие мока с готовых доменов выполнено в рамках live-wiring 2026-06-17
  * (см. handoffs/BACKEND_HANDOFF_live-wiring_2026-06-17.md).
  */
 export const browserHandlers: RequestHandler[] = [
-  ...trainingHandlers, // GET /training/progress, /training/config — контроллера нет
   ...syncHandlers, // GET /sync/monitor, /sync/errors, POST /sync/errors/:id/close — admin-монитора нет
   ...auditHandlers, // GET /audit — отложен в Wave 5
 ];

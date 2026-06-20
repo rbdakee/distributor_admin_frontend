@@ -3,26 +3,41 @@ import { formatMinorToTenge } from '@/lib/money';
 /* Хелперы раздела «Контроль» (A24/A25): ru-метки действий/сущностей аудита и
  * компактное представление diff before/after. */
 
-/** ru-метки доменных действий аудита (BP 16). Неизвестное действие показываем как есть. */
+/**
+ * ru-метки доменных действий тенантного аудита (`GET /admin/audit`, BP 16).
+ * Коды сверены 1:1 с реальными `action`-строками, которые бэкенд пишет в `audit_log`
+ * (контракт-аудит B7, 2026-06-20). НЕ включаем платформенные действия суперадмина
+ * (`company.*`, `admin.*`, `training.*`) — они уходят в отдельный `platform_audit_log`
+ * и в ленту `/admin/audit` не попадают. Неизвестное действие показываем как есть.
+ */
 const ACTION_LABELS: Record<string, string> = {
-  'receivable.correct': 'Корректировка долга',
+  // Точки (trade-points.service.ts).
   'point.block': 'Блокировка продаж',
   'point.unblock': 'Снятие блокировки',
   'point.auto_block': 'Авто-блокировка по лимиту',
-  'point.limit': 'Изменение лимита',
+  'point.auto_unblock': 'Авто-снятие блокировки',
+  'point.limit.change': 'Изменение лимита',
+  // Корректировки реестров (ledger: `<registry>.correct`).
+  'receivable.correct': 'Корректировка долга',
   'warehouse.correct': 'Корректировка остатков склада',
   'van_inventory.correct': 'Корректировка товара ТП',
   'cash.correct': 'Корректировка наличных',
-  'cash.deposit': 'Инкассация',
+  // Денежные возвраты (cash-refund-requests.service.ts).
+  'cash_refund.take': 'Денежный возврат взят в работу',
   'cash_refund.fulfill': 'Денежный возврат выполнен',
   'cash_refund.reject': 'Денежный возврат отклонён',
-  'order.ship': 'Отгрузка заказа',
+  // Заказы (orders.service.ts).
   'order.reject': 'Отклонение заказа',
-  'document.correct': 'Корректировка документа',
-  'visit.flag': 'Пометка визита подозрительным',
-  'visit.unflag': 'Снятие пометки визита',
-  'user.role_change': 'Смена роли пользователя',
-  'sync.error': 'Ошибка синхронизации',
+  // Пользователи (admin-users.service.ts).
+  'user.create': 'Создание пользователя',
+  'user.activate': 'Активация пользователя',
+  'user.deactivate': 'Деактивация пользователя',
+  'user.reset_password': 'Сброс пароля пользователя',
+  // Визиты (visit-admin.service.ts).
+  'visit.flag_suspicious': 'Пометка визита подозрительным',
+  'visit.unflag_suspicious': 'Снятие пометки визита',
+  // Синхронизация (sync-error-close.service.ts).
+  'sync_error.close': 'Закрытие ошибки синхронизации',
 };
 
 /** ru-метка действия аудита. */
@@ -43,6 +58,7 @@ const ENTITY_LABELS: Record<string, string> = {
   visit: 'Визит',
   shift: 'Смена',
   user: 'Пользователь',
+  sync_error: 'Ошибка синхронизации',
 };
 
 /** ru-метка типа сущности. */

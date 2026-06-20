@@ -12,7 +12,12 @@ import {
   type AssignmentsDto,
   type User,
 } from '@/api/users.api';
-import { useAssignmentsMutation, useSalesRepsQuery, useWarehousesLookupQuery } from './queries';
+import {
+  useAssignmentsMutation,
+  useSalesRepsQuery,
+  useUserQuery,
+  useWarehousesLookupQuery,
+} from './queries';
 
 interface AssignmentsDialogProps {
   open: boolean;
@@ -40,10 +45,21 @@ export function AssignmentsDialog({ open, onOpenChange, user }: AssignmentsDialo
   const isWarehouse = role === 'warehouse';
   const applicable = isSupervisor || isWarehouse;
 
+  // C5: текущие закрепления бэкенд отдаёт ТОЛЬКО в одиночном GET /users/:id
+  // (в списке их нет). Дозагружаем деталь при открытии диалога для префилла.
+  const detailQuery = useUserQuery(user?.id, open && applicable);
+
   const repsQuery = useSalesRepsQuery(open && isSupervisor);
   const warehousesQuery = useWarehousesLookupQuery(open && isWarehouse);
 
-  const loading = isSupervisor ? repsQuery.isLoading : isWarehouse ? warehousesQuery.isLoading : false;
+  const optionsLoading = isSupervisor
+    ? repsQuery.isLoading
+    : isWarehouse
+      ? warehousesQuery.isLoading
+      : false;
+  // Пока грузятся опции ИЛИ деталь с текущими закреплениями — показываем «Загрузка…»,
+  // чтобы чекбоксы не появлялись до префилла (без мигания «пусто → заполнилось»).
+  const loading = optionsLoading || detailQuery.isLoading;
 
   const options: Option[] = useMemo(() => {
     if (isSupervisor) {
@@ -62,13 +78,23 @@ export function AssignmentsDialog({ open, onOpenChange, user }: AssignmentsDialo
     return options.filter((o) => o.label.toLowerCase().includes(q));
   }, [options, search]);
 
-  // Предзаполнение текущего набора закреплений из карточки пользователя (если бэкенд их вернул).
+  // Источник префилла — загруженная деталь (с закреплениями), фолбэк — проп user.
+  const source = detailQuery.data ?? user;
+
+  // Сброс поиска при открытии диалога.
   useEffect(() => {
-    if (!open || !user) return;
+    if (!open) return;
     setSearch('');
-    const initial = readInitialAssignments(user, isSupervisor);
+  }, [open]);
+
+  // Предзаполнение текущего набора закреплений из ДЕТАЛИ (GET /users/:id).
+  // Зависимость от detailQuery.data — префилл срабатывает, когда деталь загрузилась,
+  // чтобы не мигало «пусто → заполнилось». Replace-set семантика сохранена.
+  useEffect(() => {
+    if (!open || !source) return;
+    const initial = readInitialAssignments(source, isSupervisor);
     setSelected(new Set(initial));
-  }, [open, user, isSupervisor]);
+  }, [open, source, isSupervisor]);
 
   function toggle(id: string) {
     setSelected((prev) => {

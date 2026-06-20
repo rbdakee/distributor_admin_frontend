@@ -164,14 +164,6 @@ export interface EmployeeFixture {
   };
 }
 
-/** Прогресс обучения ТП (A12 / §11). */
-export interface TrainingProgressFixture {
-  salesRepId: string;
-  fullName: string;
-  status: TrainingStatus;
-  blocks: TrainingBlock[];
-}
-
 /* ─────────────────────────── Торговые представители (6, один inactive) ─────────────────────────── */
 
 export const reps: RepFixture[] = [
@@ -501,18 +493,6 @@ export const employees: EmployeeFixture[] = reps.map((rep, i) => {
       overdueMinor: String(i * 1500000),
     },
     training: { status, blocks: buildTrainingBlocks(status) },
-  };
-});
-
-/* ─────────────────────────── Прогресс обучения (производное) ─────────────────────────── */
-
-export const trainingProgress: TrainingProgressFixture[] = reps.map((rep, i) => {
-  const status = repTrainingStatus[i];
-  return {
-    salesRepId: rep.id,
-    fullName: rep.fullName,
-    status,
-    blocks: buildTrainingBlocks(status),
   };
 });
 

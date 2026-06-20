@@ -127,7 +127,8 @@ type LifecycleVars =
   | { id: string; action: 'archive'; reason?: string }
   | { id: string; action: 'block'; reason: string }
   | { id: string; action: 'unblock'; reason: string }
-  | { id: string; action: 'limit'; creditLimitMinor: string; reason?: string };
+  // K7: домен требует непустой reason у установки лимита — делаем обязательным.
+  | { id: string; action: 'limit'; creditLimitMinor: string; reason: string };
 
 export function usePointLifecycle() {
   const invalidate = useInvalidatePoints();
@@ -145,9 +146,10 @@ export function usePointLifecycle() {
         case 'unblock':
           return pointsApi.unblock(vars.id, { reason: vars.reason });
         case 'limit': {
+          // K7: reason обязателен и непуст (UI блокирует пустой ввод) — шлём как есть.
           const dto: PointLimitDto = {
             creditLimitMinor: vars.creditLimitMinor,
-            ...(vars.reason ? { reason: vars.reason } : {}),
+            reason: vars.reason,
           };
           return pointsApi.limit(vars.id, dto);
         }

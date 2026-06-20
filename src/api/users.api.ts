@@ -50,6 +50,8 @@ export interface User {
   createdAt?: string;
   updatedAt?: string;
   deletedAt?: string | null;
+  supervisedRepIds?: string[]; // набор закреплённых ТП (только в GET /users/:id)
+  warehouseIds?: string[]; // набор закреплённых складов (только в GET /users/:id)
   [k: string]: unknown;
 }
 

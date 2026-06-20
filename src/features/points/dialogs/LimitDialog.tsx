@@ -13,14 +13,16 @@ interface LimitDialogProps {
   /** Текущий лимит (minor-строка) для предзаполнения. */
   currentLimitMinor?: string | null;
   loading?: boolean;
-  /** Подтверждение: новый лимит (minor) + опц. основание. */
-  onConfirm: (creditLimitMinor: string, reason?: string) => void;
+  /** Подтверждение: новый лимит (minor) + непустое основание. */
+  onConfirm: (creditLimitMinor: string, reason: string) => void;
 }
 
 /**
  * Диалог изменения кредитного лимита точки (A8/A20, PATCH /points/:id/limit).
- * Сумма — через MoneyInput (хранение в minor-строке), основание — Textarea (опц.,
- * но рекомендовано → аудит). Адаптив: Dialog≥md / bottom-Sheet<md.
+ * Сумма — через MoneyInput (хранение в minor-строке), основание — Textarea.
+ * Основание ОБЯЗАТЕЛЬНО (K7: домен требует непустой reason, иначе 422
+ * REASON_REQUIRED) — пустой ввод блокирует отправку (а не ловит 422).
+ * Адаптив: Dialog≥md / bottom-Sheet<md.
  */
 export function LimitDialog({
   open,
@@ -45,13 +47,17 @@ export function LimitDialog({
   const amountError =
     touched && (minor === '' || !/^\d+$/.test(minor)) ? 'Укажите корректную сумму' : undefined;
 
+  // Основание обязательно (K7) — пустой/пробельный reason не даёт подтвердить.
+  const trimmedReason = reason.trim();
+  const reasonError = touched && trimmedReason.length === 0 ? 'Укажите основание' : undefined;
+
   function handleConfirm() {
     if (loading) return;
-    if (minor === '' || !/^\d+$/.test(minor)) {
+    if (minor === '' || !/^\d+$/.test(minor) || trimmedReason.length === 0) {
       setTouched(true);
       return;
     }
-    onConfirm(minor, reason.trim() || undefined);
+    onConfirm(minor, trimmedReason);
   }
 
   return (
@@ -65,7 +71,7 @@ export function LimitDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
             Отмена
           </Button>
-          <Button type="button" onClick={handleConfirm} disabled={loading}>
+          <Button type="button" onClick={handleConfirm} disabled={loading || trimmedReason.length === 0}>
             {loading && <Loader2 className="animate-spin" />}
             Сохранить
           </Button>
@@ -86,14 +92,20 @@ export function LimitDialog({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="limit-reason">Основание</Label>
+          <Label htmlFor="limit-reason">
+            Основание
+            <span className="text-destructive"> *</span>
+          </Label>
           <Textarea
             id="limit-reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
+            onBlur={() => setTouched(true)}
             placeholder="Причина изменения лимита (для аудита)"
+            aria-invalid={Boolean(reasonError)}
             disabled={loading}
           />
+          <FieldError message={reasonError} />
         </div>
       </div>
     </ResponsiveDialog>

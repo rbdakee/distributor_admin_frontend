@@ -4,7 +4,6 @@ import {
   RECEIVABLES_DEBTORS,
   receivablesPoint,
   receivablesPointAdjust,
-  LIMITS,
 } from './endpoints';
 import type { ListParams, Paginated } from './types';
 
@@ -74,6 +73,4 @@ export const receivablesApi = {
   /** A19 — корректировка долга точки (знаковая сумма + обязательное основание). */
   adjust: (pointId: string, dto: AdjustDto) =>
     http.post<PointReceivable>(receivablesPointAdjust(pointId), dto).then((r) => r.data),
-  limits: (params?: ListParams) =>
-    http.get<Paginated<unknown>>(LIMITS, { params }).then((r) => r.data),
 };

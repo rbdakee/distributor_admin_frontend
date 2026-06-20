@@ -19,6 +19,7 @@ export const usersKeys = {
   all: ['users'] as const,
   lists: () => [...usersKeys.all, 'list'] as const,
   list: (params: UsersListParams) => [...usersKeys.lists(), params] as const,
+  detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
 };
 
 /* ─────────────────────────── Списки (read) ─────────────────────────── */
@@ -29,6 +30,20 @@ export function useUsersQuery(params: UsersListParams) {
     queryKey: usersKeys.list(params),
     queryFn: () => usersApi.list(params),
     placeholderData: (prev) => prev,
+  });
+}
+
+/**
+ * Одиночный пользователь (GET /users/:id) — для AssignmentsDialog: только в
+ * одиночном GET бэкенд отдаёт текущие закрепления (`supervisedRepIds`/`warehouseIds`),
+ * в списке их НЕТ. `staleTime: 0` — при повторном открытии диалога тянем свежие.
+ */
+export function useUserQuery(id: string | undefined, enabled = true) {
+  return useQuery<User>({
+    queryKey: usersKeys.detail(id ?? ''),
+    queryFn: () => usersApi.get(id as string),
+    enabled: enabled && Boolean(id),
+    staleTime: 0,
   });
 }
 
