@@ -42,11 +42,12 @@ export interface SyncErrorItem {
   id: string;
   /** Тип проблемного объекта (`document`/`visit`/`shift`/…). */
   entityType: string;
-  entityId: string;
+  /** Id проблемного объекта; бэкенд может вернуть `null` (запись без привязки). */
+  entityId: string | null;
   /** ТП-источник записи (если применимо). */
   salesRep?: SyncSalesRepRef | null;
-  /** Сообщение об ошибке (человекочитаемое). */
-  message: string;
+  /** Сообщение об ошибке; бэкенд может вернуть `null` — рендерить с fallback. */
+  message: string | null;
   /** Технический статус (как правило `error`). */
   syncStatus: SyncStatus;
   /** Когда ошибка зафиксирована (ISO). */
@@ -54,9 +55,16 @@ export interface SyncErrorItem {
   [k: string]: unknown;
 }
 
+/**
+ * Жизненный статус записи об ошибке для фильтра `GET /sync/errors`.
+ * ВАЖНО: это НЕ технический `SyncStatus` документа (`offline/sending/synced/error`) —
+ * бэкенд (`QuerySyncErrorsDto`) принимает только `open`/`closed`, иначе `422`.
+ */
+export type SyncErrorStatus = 'open' | 'closed';
+
 /** Фильтры списка ошибок (поверх пагинации). */
 export interface SyncErrorsListParams extends ListParams {
-  status?: SyncStatus;
+  status?: SyncErrorStatus;
 }
 
 /** Тело POST /sync/errors/:id/close — основание обязательно (иначе 422 REASON_REQUIRED). */

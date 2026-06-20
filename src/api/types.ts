@@ -146,8 +146,8 @@ export interface AdminUser {
   /** Вложенная компания {id,name,status} — приходит из /auth/login и /auth/me. */
   company?: Company;
   phone?: string;
-  /** Статус пользователя: объект `{id,name}` (как в бэкенде) или строка. */
-  status?: string | { id: number; name: string };
+  /** Статус пользователя: объект `{id,name}` (бэкенд всегда шлёт объект). */
+  status?: { id: number; name: string };
   createdAt?: string;
   updatedAt?: string;
   [k: string]: unknown;
@@ -175,10 +175,10 @@ export interface ResetPasswordDto {
   password: string;
 }
 
-/** Тело правки своего профиля (`PATCH /auth/me`). */
+/** Тело правки своего профиля (`PATCH /auth/me`). Бэкенд принимает только firstName/lastName. */
 export type UpdateMeDto = Partial<{
-  fullName: string;
-  phone: string;
+  firstName: string;
+  lastName: string;
   [k: string]: unknown;
 }>;
 

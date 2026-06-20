@@ -9,16 +9,17 @@ import type { ListParams, Paginated } from './types';
  * подозрительные координаты, ошибки синхронизации. Wave-3 → данные из MSW-моков.
  */
 
-/** Ссылка на актора действия {id, fullName}. */
+/** Ссылка на актора действия {id, fullName}. `fullName` бэкенд может вернуть `null`. */
 export interface AuditActorRef {
   id: string;
-  fullName: string;
+  fullName: string | null;
 }
 
 /** Запись журнала аудита (элемент GET /admin/audit). */
 export interface AuditEntry {
   id: string;
-  actor: AuditActorRef;
+  /** Актор; `null` — системная запись (авто-разблокировка, планировщик). */
+  actor: AuditActorRef | null;
   /** Доменное действие (`receivable.correct`, `point.unblock`, …). */
   action: string;
   entityType: string;

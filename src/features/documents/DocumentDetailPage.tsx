@@ -86,7 +86,9 @@ export function DocumentDetailPage() {
 
   const doc: DocumentDetail = data;
   const isOrder = doc.docType === 'order';
-  const canProcessOrder = isOrder && doc.orderStatus === 'new' && (isAdmin(role) || role !== null);
+  // Обработка заказа (отгрузка) — только admin/warehouse; иначе бэкенд вернёт 403.
+  const canProcessOrder =
+    isOrder && doc.orderStatus === 'new' && (isAdmin(role) || isWarehouse(role));
   const canCorrect = isAdmin(role);
   const canResend =
     (isAdmin(role) || isWarehouse(role)) &&

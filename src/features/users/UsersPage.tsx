@@ -209,7 +209,10 @@ export function UsersPage() {
         await resetMutation.mutateAsync({ id: user.id });
         toast.success('Пароль сброшен — пользователь сможет войти заново');
       } else if (kind === 'deactivate') {
-        await deactivateMutation.mutateAsync({ id: user.id, reason: reason ?? '' });
+        // Причина обязательна (бэкенд нормализует '' → null → 422 REASON_REQUIRED).
+        // ConfirmDialog уже не отдаёт пустое значение при reasonRequired — дублируем guard.
+        if (!reason?.trim()) return;
+        await deactivateMutation.mutateAsync({ id: user.id, reason });
         toast.success('Пользователь деактивирован');
       } else {
         await activateMutation.mutateAsync({ id: user.id, reason });

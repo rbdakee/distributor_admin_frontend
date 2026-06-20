@@ -13,13 +13,24 @@ import type { ListParams, Paginated, PointStatus, TrainingStatus, UserStatus } f
  * (employeeId == salesRepId == user.id; DRY — без дублирования учётной сверки).
  */
 
-/** Блок обучения сотрудника (название + статус + балл). */
+/**
+ * Блок обучения сотрудника. Контракт `BlockOverlayDto` (endpoints_admin.md §5):
+ * `{ id, code, title, status, score?, progress? }`. Поля `name` бэкенд НЕ шлёт —
+ * название блока приходит в `title`, машинный код — в `code`, стабильный ключ — `id`.
+ */
 export interface TrainingBlock {
-  name: string;
+  /** Стабильный id блока — использовать как React-key. */
+  id: string;
+  /** Машинный код блока (`visit`, `order`, …). */
+  code: string;
+  /** Человекочитаемое название блока. */
+  title: string;
   /** Статус блока; живой бэкенд может вернуть `null` — нормализуется через `getTrainingStatus`. */
   status: TrainingStatus | null;
   /** Балл 0..100 или null (блок не пройден/не начат). */
-  score: number | null;
+  score?: number | null;
+  /** Прогресс прохождения 0..100 (опционально). */
+  progress?: number | null;
   [k: string]: unknown;
 }
 

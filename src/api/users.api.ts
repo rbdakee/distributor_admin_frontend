@@ -180,10 +180,9 @@ export function isUserActive(user: Pick<User, 'status'>): boolean {
   return getUserStatus(user) === 'active';
 }
 
-/** Собирает отображаемое ФИО из `firstName`/`lastName`/`fullName` (фолбэк — email/phone). */
+/** Собирает отображаемое ФИО из `firstName`/`lastName` (фолбэк — email/phone). */
 export function getUserFullName(user: User): string {
-  const full = typeof user.fullName === 'string' ? user.fullName.trim() : '';
-  if (full) return full;
+  // Единого `fullName` в ответе бэкенда нет (см. интерфейс User) — собираем из частей.
   const parts = [user.firstName, user.lastName].filter(Boolean).join(' ').trim();
   if (parts) return parts;
   return user.email || user.phone || '—';

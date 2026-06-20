@@ -43,6 +43,8 @@ export interface DashboardReceivables {
 export interface DashboardCashAtReps {
   totalMinor: string;
   notDepositedReps: number;
+  /** Расхождений в сверках наличных (приходит с бэкенда, см. B1 аудита). */
+  reconMismatches: number;
 }
 
 /** Товар у ТП: стоимость, «к возврату», расхождения сверки. */
@@ -55,7 +57,8 @@ export interface DashboardVanGoods {
 /** Лидер дня по продажам. */
 export interface DashboardLeader {
   userId: string;
-  fullName: string;
+  /** Бэкенд может вернуть `null` — UI рендерит с fallback `'—'`. */
+  fullName: string | null;
   salesMinor: string;
 }
 

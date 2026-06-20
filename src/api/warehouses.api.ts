@@ -45,6 +45,12 @@ export interface ProductRef {
   name: string | null;
 }
 
+/** Вложенная ссылка на ТП `{ id, fullName }` — источник движения (выдача/возврат ТП). */
+export interface MovementSalesRepRef {
+  id: string;
+  fullName: string | null;
+}
+
 /** Строка сверки остатков по товару. Все числовые поля — строки minor-единиц. */
 export interface WarehouseStockItem {
   productId: string;
@@ -93,6 +99,8 @@ export interface WarehouseMovementItem {
   qtyMinor?: string;
   /** Знаковая дельта остатка (строка minor) — КАНОНИЧНОЕ поле баланса. */
   deltaMinor?: string;
+  /** ТП — источник движения (выдача/возврат); приходит с бэкенда (D34). */
+  salesRep?: MovementSalesRepRef | null;
   reason?: string | null;
   createdAt?: string;
   [k: string]: unknown;

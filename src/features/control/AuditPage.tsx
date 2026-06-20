@@ -31,6 +31,12 @@ import {
 const LIMIT = 50;
 const ALL = '__all__';
 
+/** Отображаемое имя актора: `null` actor — системная запись; `null` fullName — «—». */
+function auditActorName(actor: AuditEntry['actor']): string {
+  if (!actor) return 'Система';
+  return actor.fullName ?? '—';
+}
+
 /** Компактный diff before→after одной записи аудита. */
 function DiffView({ entry }: { entry: AuditEntry }) {
   const rows = diffEntries(entry.before, entry.after);
@@ -61,7 +67,7 @@ function AuditRow({ entry }: { entry: AuditEntry }) {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-sm">{entry.actor.fullName}</p>
+          <p className="text-sm">{auditActorName(entry.actor)}</p>
           <p className="text-xs text-muted-foreground">{formatDateTime(entry.createdAt)}</p>
         </div>
       </div>
@@ -112,7 +118,7 @@ export function AuditPage() {
     if (!q) return all;
     return all.filter(
       (e) =>
-        e.actor.fullName.toLowerCase().includes(q) ||
+        auditActorName(e.actor).toLowerCase().includes(q) ||
         (e.reason ?? '').toLowerCase().includes(q) ||
         auditActionLabel(e.action).toLowerCase().includes(q),
     );

@@ -22,7 +22,7 @@ export const auditHandlers: RequestHandler[] = [
     const dateTo = url.searchParams.get('dateTo');
 
     let rows = auditEntries.slice();
-    if (actorId) rows = rows.filter((e) => e.actor.id === actorId);
+    if (actorId) rows = rows.filter((e) => e.actor?.id === actorId);
     if (entityType) rows = rows.filter((e) => e.entityType === entityType);
     if (entityId) rows = rows.filter((e) => e.entityId === entityId);
     if (action) rows = rows.filter((e) => e.action === action);

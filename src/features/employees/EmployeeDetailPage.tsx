@@ -150,10 +150,10 @@ function TrainingSection({ card }: { card: EmployeeCard }) {
         <ul className="space-y-2">
           {blocks.map((b: TrainingBlock) => (
             <li
-              key={b.name}
+              key={b.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2"
             >
-              <span className="min-w-0 truncate text-sm">{b.name}</span>
+              <span className="min-w-0 truncate text-sm">{b.title}</span>
               <div className="flex items-center gap-3">
                 <span className="tabular-nums text-xs text-muted-foreground">
                   {formatScore(b.score)}
@@ -231,7 +231,7 @@ export function EmployeeDetailPage() {
 
   if (isError || !data) {
     const apiError = parseApiError(error);
-    const notFound = apiError.status === 404 || apiError.code === 'EMPLOYEE_NOT_FOUND';
+    const notFound = apiError.status === 404 || apiError.code === 'USER_NOT_FOUND';
     return (
       <div className="space-y-4">
         {header('Сотрудник')}

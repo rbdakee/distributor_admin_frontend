@@ -87,7 +87,8 @@ export interface ChecklistAnswer {
 
 /** Чек-лист визита: версия шаблона + ответы. Для light-визита приходит `null`. */
 export interface VisitChecklist {
-  version: number;
+  /** Версия шаблона чек-листа; бэкенд может вернуть `null`. */
+  version: number | null;
   answers: ChecklistAnswer[];
 }
 
@@ -251,11 +252,11 @@ export const visitsApi = {
   list: (params?: VisitsListParams) =>
     http.get<Paginated<VisitListItem>>(VISITS, { params }).then((r) => r.data),
   get: (id: string) => http.get<VisitDetail>(visitById(id)).then((r) => r.data),
-  /** Пометить подозрительным (без reason) → обновлённая карточка (suspicious=true). */
-  flag: (id: string) => http.post<VisitDetail>(visitFlag(id)).then((r) => r.data),
-  /** Снять пометку: reason ОБЯЗАТЕЛЕН (без него 422 REASON_REQUIRED). */
+  /** Пометить подозрительным (без reason) → обновлённый элемент ленты (suspicious=true). */
+  flag: (id: string) => http.post<VisitListItem>(visitFlag(id)).then((r) => r.data),
+  /** Снять пометку: reason ОБЯЗАТЕЛЕН (без него 422 REASON_REQUIRED). Возвращает элемент ленты. */
   unflag: (id: string, dto: UnflagDto) =>
-    http.post<VisitDetail>(visitUnflag(id), dto).then((r) => r.data),
+    http.post<VisitListItem>(visitUnflag(id), dto).then((r) => r.data),
 };
 
 /** Раздел «Фото-лента» (A5): плоская лента фото всех визитов. */

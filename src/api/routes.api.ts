@@ -8,9 +8,16 @@ import type { ListParams, Paginated } from './types';
  * минимальны: salesRepId, date, pointIds (порядок = рекомендация).
  */
 
-/** Точка в составе маршрута (если бэкенд развернёт pointIds в объекты). */
+/**
+ * Точка в составе маршрута. Контракт ответа (route.ts): `{ pointId, order }` —
+ * id точки лежит в `pointId` (НЕ `id`), порядок обхода — в `order`. Имя/адрес бэкенд
+ * в составе маршрута не отдаёт (резолвятся по справочнику точек территории) — опциональны.
+ */
 export interface RoutePoint {
-  id: string;
+  /** Id точки (бэкенд: `pointId`, НЕ `id`). */
+  pointId: string;
+  /** Порядковый номер обхода (1..N). */
+  order?: number;
   name?: string;
   address?: string | null;
   region?: string | null;
@@ -18,22 +25,37 @@ export interface RoutePoint {
 }
 
 /**
- * Маршрут ТП на дату. `pointIds` — упорядоченный набор точек (порядок = рекомендация
- * обхода). Часть полей опциональна: бэкенд может вернуть только id/salesRepId/date/
- * pointIds, либо дополнительно развёрнутые `points[]`.
+ * Маршрут ТП на дату. Состав приходит в `points: {pointId, order}[]` (упорядочен по
+ * `order`). Историческое поле `pointIds[]` бэкенд в ответе НЕ шлёт — оставлено
+ * опциональным для толерантности; для чтения состава используйте `routePointIds()`.
  */
 export interface Route {
   id: string;
   salesRepId: string;
   /** Дата маршрута (YYYY-MM-DD). */
   date: string;
-  /** Упорядоченный список id точек. */
-  pointIds: string[];
-  /** Опционально — развёрнутые точки маршрута. */
+  /** Развёрнутые точки маршрута `{pointId, order}` (источник состава). */
   points?: RoutePoint[];
+  /** Историческое поле — в ответе бэкенда отсутствует (см. K1 аудита). */
+  pointIds?: string[];
   createdAt?: string;
   updatedAt?: string;
   [k: string]: unknown;
+}
+
+/**
+ * Упорядоченный список id точек маршрута. Берёт `points` (сортирует по `order`,
+ * читает `pointId`); как фолбэк — историческое `pointIds[]`, если вдруг придёт.
+ */
+export function routePointIds(route: Route | undefined | null): string[] {
+  if (!route) return [];
+  if (route.points?.length) {
+    return [...route.points]
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      .map((p) => p.pointId)
+      .filter((id): id is string => Boolean(id));
+  }
+  return route.pointIds ?? [];
 }
 
 /** Параметры GET /routes — маршруты на дату конкретного ТП. */

@@ -32,8 +32,9 @@ export function scopeNeedsRef(scope: AssignmentScope): boolean {
 
 /* ─────────────────────────── Частота ─────────────────────────── */
 
-/** Частота строкой: 0|1 → «Каждый визит», иначе «Раз в N дн.». */
-export function frequencyLabel(frequencyDays: number): string {
+/** Частота строкой: null → «—», 0|1 → «Каждый визит», иначе «Раз в N дн.». */
+export function frequencyLabel(frequencyDays: number | null): string {
+  if (frequencyDays == null) return '—';
   if (frequencyDays <= 1) return 'Каждый визит';
   return `Раз в ${frequencyDays} дн.`;
 }

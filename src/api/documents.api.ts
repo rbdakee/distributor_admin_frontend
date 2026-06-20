@@ -145,6 +145,6 @@ export const documentsApi = {
   /** Корректировка документа (admin): reason обязателен → коррекция + аудит. */
   correct: (id: string, dto: CorrectDto) =>
     http.post<DocumentDetail>(documentCorrect(id), dto).then((r) => r.data),
-  /** Идемпотентный повтор отправки проблемного объекта (admin/warehouse). */
-  resend: (id: string) => http.post<DocumentDetail>(documentResend(id)).then((r) => r.data),
+  /** Идемпотентный повтор отправки проблемного объекта (admin/warehouse). Тело ответа пустое. */
+  resend: (id: string) => http.post<void>(documentResend(id)).then(() => undefined),
 };

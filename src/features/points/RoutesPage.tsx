@@ -28,6 +28,7 @@ import { getRole } from '@/lib/scope';
 import { toastApiError } from '@/lib/errors';
 import { useAuthStore } from '@/features/auth/store';
 import { pointsApi, type Point } from '@/api/points.api';
+import { routePointIds } from '@/api/routes.api';
 import { useQuery } from '@tanstack/react-query';
 import {
   useRoutes,
@@ -91,24 +92,23 @@ export function RoutesPage() {
   const pointById = useMemo(() => {
     const map = new Map<string, Point>();
     for (const p of territoryPoints) map.set(p.id, p);
-    // Маршрут может содержать развёрнутые точки — добавим их тоже.
+    // Маршрут содержит точки как {pointId, order} — id берём из pointId.
     for (const rp of existingRoute?.points ?? []) {
-      if (!map.has(rp.id)) {
-        map.set(rp.id, { id: rp.id, name: rp.name ?? rp.id, address: rp.address, pointStatus: 'active', salesBlocked: false } as Point);
+      if (!map.has(rp.pointId)) {
+        map.set(rp.pointId, { id: rp.pointId, name: rp.name ?? rp.pointId, address: rp.address, pointStatus: 'active', salesBlocked: false } as Point);
       }
     }
     return map;
   }, [territoryPoints, existingRoute]);
 
-  // Синхронизируем порядок из загруженного маршрута.
+  // Синхронизируем порядок из загруженного маршрута (points → pointId, упорядоченные по order).
   useEffect(() => {
     if (!queryEnabled) {
       setOrder([]);
       return;
     }
     if (routesQuery.isSuccess) {
-      const ids = existingRoute?.pointIds ?? existingRoute?.points?.map((p) => p.id) ?? [];
-      setOrder(ids);
+      setOrder(routePointIds(existingRoute));
     }
   }, [routesQuery.isSuccess, existingRoute, queryEnabled]);
 

@@ -21,6 +21,8 @@ export type AssignmentScope = 'all' | 'group' | 'point' | 'visitType';
  * массив строк; для остальных типов оно отсутствует.
  */
 export interface ChecklistField {
+  /** Стабильный слаг поля (`f1`..`fN`) — приходит на чтении; в create-теле отсутствует. */
+  id?: string;
   type: ChecklistFieldType;
   label: string;
   required: boolean;
@@ -48,8 +50,10 @@ export interface Checklist {
   title: string;
   assignmentScope: AssignmentScope;
   assignmentRefId: string | null;
-  frequencyDays: number;
-  currentVersionId: string;
+  /** Периодичность в днях; `null` — «каждый визит» (бэкенд может вернуть null). */
+  frequencyDays: number | null;
+  /** Id текущей версии; `null`, если версия ещё не зафиксирована. */
+  currentVersionId: string | null;
   archived: boolean;
   createdAt?: string;
   updatedAt?: string;

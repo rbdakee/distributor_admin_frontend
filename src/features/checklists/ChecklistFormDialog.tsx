@@ -73,8 +73,8 @@ const headerSchema = z
 
 type HeaderForm = z.infer<typeof headerSchema>;
 
-function freqMode(frequencyDays: number): FrequencyMode {
-  return frequencyDays <= 1 ? 'visit' : 'days';
+function freqMode(frequencyDays: number | null): FrequencyMode {
+  return frequencyDays != null && frequencyDays > 1 ? 'days' : 'visit';
 }
 
 function toFormValues(checklist?: Checklist | null): HeaderForm {
@@ -84,7 +84,9 @@ function toFormValues(checklist?: Checklist | null): HeaderForm {
     refId: checklist?.assignmentRefId ?? '',
     frequencyMode: checklist ? freqMode(checklist.frequencyDays) : 'visit',
     frequencyDays:
-      checklist && checklist.frequencyDays > 1 ? String(checklist.frequencyDays) : '7',
+      checklist && checklist.frequencyDays != null && checklist.frequencyDays > 1
+        ? String(checklist.frequencyDays)
+        : '7',
   };
 }
 

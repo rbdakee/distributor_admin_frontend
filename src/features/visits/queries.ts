@@ -77,10 +77,10 @@ function useInvalidateVisit() {
   };
 }
 
-/** Пометить визит подозрительным (без reason). */
+/** Пометить визит подозрительным (без reason). Бэкенд возвращает элемент ленты. */
 export function useFlagVisit() {
   const invalidate = useInvalidateVisit();
-  return useMutation<VisitDetail, unknown, { id: string }>({
+  return useMutation<VisitListItem, unknown, { id: string }>({
     mutationFn: ({ id }) => visitsApi.flag(id),
     onSuccess: (_data, { id }) => invalidate(id),
   });
@@ -89,7 +89,7 @@ export function useFlagVisit() {
 /** Снять пометку «подозрительный». reason ОБЯЗАТЕЛЕН (422 REASON_REQUIRED — у вызывающего). */
 export function useUnflagVisit() {
   const invalidate = useInvalidateVisit();
-  return useMutation<VisitDetail, unknown, { id: string; dto: UnflagDto }>({
+  return useMutation<VisitListItem, unknown, { id: string; dto: UnflagDto }>({
     mutationFn: ({ id, dto }) => visitsApi.unflag(id, dto),
     onSuccess: (_data, { id }) => invalidate(id),
   });

@@ -44,7 +44,7 @@ export interface VanInventoryRow {
 /**
  * Позиция сверки van-остатка по товару. Формула остатка (план §8):
  * loaded − sold − delivered + returned − handedOver = expected; actual — факт;
- * mismatch = actual − expected (≠'0' → расхождение). Все числовые — minor-строки.
+ * mismatch = expected − actual (≠'0' → расхождение). Все числовые — minor-строки.
  */
 export interface VanReconItem {
   productId: string;

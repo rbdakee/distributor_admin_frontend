@@ -183,7 +183,18 @@ export function DashboardPage() {
               title="Наличные у ТП"
               icon={Banknote}
               value={formatMinorToTenge(data.cashAtReps.totalMinor)}
-              hint={`не сдали ${data.cashAtReps.notDepositedReps} ТП`}
+              hint={
+                <span>
+                  не сдали {data.cashAtReps.notDepositedReps} ТП
+                  {data.cashAtReps.reconMismatches > 0 && (
+                    <span className="font-medium text-destructive">
+                      {' '}
+                      · расхождений {data.cashAtReps.reconMismatches}
+                    </span>
+                  )}
+                </span>
+              }
+              alert={data.cashAtReps.reconMismatches > 0}
               onClick={() => navigate('/cash')}
             />
 

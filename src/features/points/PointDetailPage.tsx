@@ -190,7 +190,7 @@ export function PointDetailPage() {
             </Field>
             <Field label="Кредитный лимит">
               {point.creditLimitMinor != null
-                ? formatMinorToTenge(String(point.creditLimitMinor))
+                ? formatMinorToTenge(point.creditLimitMinor)
                 : '—'}
             </Field>
           </dl>

@@ -114,7 +114,7 @@ export function SyncMonitorPage() {
         cell: ({ row }) => (
           <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-            {row.original.message}
+            {row.original.message ?? 'Ошибка синхронизации'}
           </span>
         ),
       },

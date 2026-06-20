@@ -253,7 +253,10 @@ export function WarehouseDetailPage() {
                     <span className="font-medium">{movementLabel(m.type)}</span>
                     {name && <span className="truncate text-sm text-muted-foreground">{name}</span>}
                   </div>
-                  <div className="text-xs text-muted-foreground">{formatDateTime(m.createdAt)}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {formatDateTime(m.createdAt)}
+                    {m.salesRep?.fullName ? ` · ${m.salesRep.fullName}` : ''}
+                  </div>
                   {m.reason && <div className="text-xs text-muted-foreground">{m.reason}</div>}
                 </div>
                 <span className="shrink-0 tabular-nums font-medium">

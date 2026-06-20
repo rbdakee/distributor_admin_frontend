@@ -168,13 +168,12 @@ export function CashRefundsPage() {
           const r = row.original;
           const busy = take.isPending || fulfill.isPending || reject.isPending;
           if (r.status === 'requested') {
+            // «Отклонить» доступен только из in_progress (бэкенд reject из requested → 422).
+            // Сначала «Взять в работу», затем — «Выполнить»/«Отклонить».
             return (
               <div className="flex flex-wrap justify-end gap-2">
                 <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleTake(r)}>
                   Взять
-                </Button>
-                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRejecting(r)}>
-                  Отклонить
                 </Button>
               </div>
             );

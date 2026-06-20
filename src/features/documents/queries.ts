@@ -76,10 +76,10 @@ export function useCorrectDocument() {
   });
 }
 
-/** A14 — повтор отправки. */
+/** A14 — повтор отправки. Бэкенд возвращает пустое тело (void). */
 export function useResendDocument() {
   const invalidate = useInvalidateDocument();
-  return useMutation<DocumentDetail, unknown, { id: string }>({
+  return useMutation<void, unknown, { id: string }>({
     mutationFn: ({ id }) => documentsApi.resend(id),
     onSuccess: (_d, { id }) => invalidate(id),
   });

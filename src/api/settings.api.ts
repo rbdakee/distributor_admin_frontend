@@ -58,6 +58,8 @@ export interface SettingsResponse {
  */
 export interface UpdateSettingsDto {
   defaultPaymentTermDays?: number | null;
+  /** Границы aging-бакетов дебиторки (raw `string[]`); `null` — сброс к стандарту. */
+  agingRanges?: string[] | null;
   geoTrackingIntervalSec?: number | null;
   autoblockThresholds?: AutoblockThresholds | null;
   kaspiEnabled?: boolean | null;
