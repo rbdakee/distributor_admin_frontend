@@ -4,10 +4,13 @@ import {
   type AdjustDto,
   type Debtor,
   type DebtorsListParams,
+  type LimitRow,
+  type LimitsListParams,
   type PointReceivable,
   type ReceivablesSummary,
   type ReceivablesSummaryParams,
 } from '@/api/receivables.api';
+import { pointsApi } from '@/api/points.api';
 import type { Paginated } from '@/api/types';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
@@ -19,6 +22,8 @@ export const receivablesKeys = {
     [...receivablesKeys.all, 'summary', params ?? {}] as const,
   debtors: (params?: DebtorsListParams) =>
     [...receivablesKeys.all, 'debtors', params ?? {}] as const,
+  limits: (params?: LimitsListParams) =>
+    [...receivablesKeys.all, 'limits', params ?? {}] as const,
 };
 
 /* Ключ карточки точки (A8) — для инвалидации после возможной автоблокировки.
@@ -43,6 +48,54 @@ export function useDebtors(params?: DebtorsListParams) {
     queryKey: receivablesKeys.debtors(params),
     queryFn: () => receivablesApi.debtors(params),
     placeholderData: (prev) => prev,
+  });
+}
+
+/* ─────────────────────────── A20 — лимиты и блокировки ─────────────────────────── */
+
+/** A20 — лента лимитов и блокировок (пагинация {data,hasNextPage}; фильтры в params). */
+export function useLimits(params?: LimitsListParams) {
+  return useQuery<Paginated<LimitRow>>({
+    queryKey: receivablesKeys.limits(params),
+    queryFn: () => receivablesApi.limits(params),
+    placeholderData: (prev) => prev,
+  });
+}
+
+/**
+ * A20 — действия над лимитом/блокировкой точки. Записи через A20-эндпоинт нет:
+ * используем УЖЕ ЖИВЫЕ мутации точек (PATCH /points/:id/limit, POST block|unblock).
+ * `reason` обязателен у всех трёх (K7/домен: иначе 422 REASON_REQUIRED) — UI гарантирует
+ * непустой trimmed reason. На успехе инвалидируем ленту лимитов И ключи точек (карточка A8
+ * могла измениться). Скоуп supervisor добивает бэкенд (403 SCOPE_FORBIDDEN на чужой точке).
+ */
+type LimitActionVars =
+  | { id: string; action: 'block'; reason: string }
+  | { id: string; action: 'unblock'; reason: string }
+  | { id: string; action: 'limit'; creditLimitMinor: string; reason: string };
+
+export function useLimitAction() {
+  const qc = useQueryClient();
+  return useMutation<unknown, unknown, LimitActionVars>({
+    mutationFn: (vars) => {
+      switch (vars.action) {
+        case 'block':
+          return pointsApi.block(vars.id, { reason: vars.reason });
+        case 'unblock':
+          return pointsApi.unblock(vars.id, { reason: vars.reason });
+        case 'limit':
+          return pointsApi.limit(vars.id, {
+            creditLimitMinor: vars.creditLimitMinor,
+            reason: vars.reason,
+          });
+      }
+    },
+    onSuccess: () => {
+      // Лента лимитов изменилась (лимит/блок/разблок).
+      void qc.invalidateQueries({ queryKey: receivablesKeys.all });
+      // Списки/карточка точек тоже затронуты (та же сущность).
+      void qc.invalidateQueries({ queryKey: ['points'] });
+    },
   });
 }
 

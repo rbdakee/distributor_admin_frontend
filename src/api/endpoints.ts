@@ -86,6 +86,8 @@ export const RECEIVABLES_SUMMARY = '/receivables/summary';
 export const RECEIVABLES_DEBTORS = '/receivables/debtors';
 export const receivablesPoint = (pointId: string) => `/receivables/points/${pointId}`;
 export const receivablesPointAdjust = (pointId: string) => `/receivables/points/${pointId}/adjust`;
+/** A20 — лента лимитов и блокировок (read-only; запись — через мутации точек). */
+export const LIMITS = '/limits';
 
 /* ─────────────────────────── Склады и остатки (A21) ─────────────────────────── */
 export const WAREHOUSES = '/warehouses';

@@ -4,8 +4,9 @@ import {
   RECEIVABLES_DEBTORS,
   receivablesPoint,
   receivablesPointAdjust,
+  LIMITS,
 } from './endpoints';
-import type { ListParams, Paginated } from './types';
+import type { BlockReason, ListParams, Paginated } from './types';
 
 /* ─────────────────────────── Доменные типы A19 ───────────────────────────
  * Источник: живой бэкенд GET/POST /receivables/points/:pointId(/adjust) +
@@ -96,6 +97,43 @@ export interface Debtor {
   blocked: boolean;
 }
 
+/* ─────────────────────────── Лимиты и блокировки A20 ───────────────────────────
+ * Источник: живой бэкенд GET /admin/limits (Wave 9, ADR D44) + BACKEND_RESPONSE_a20-limits.
+ * Контракт построен поверх той же проекции `limits`, что и выгрузка report:"limits".
+ * Read-only лента: запись (лимит/блок/разблок) — через УЖЕ ЖИВЫЕ мутации точек
+ * (PATCH /points/:id/limit, POST /points/:id/block|unblock), новых эндпоинтов нет.
+ *
+ * Доступ: admin (все точки тенанта) + supervisor (только свой скоуп ТП; чужой
+ * salesRepId → 403 SCOPE_FORBIDDEN); warehouse → 403.
+ *
+ * Долговые поля (totalMinor/overdueMinor) в ленте НЕТ (решение владельца, MVP) —
+ * долг по точке тянуть построчно через A19 GET /receivables/points/:id при раскрытии.
+ */
+
+/** A20 — строка ленты лимитов и блокировок (GET /admin/limits). */
+export interface LimitRow {
+  /** Точка `{ id, name }`. */
+  point: PointRef;
+  /** Закреплённый ТП `{ id, fullName }` или `null`, если ТП не закреплён. */
+  salesRep: SalesRepRef | null;
+  /** Кредитный лимит, minor-строка; `null` = лимит НЕ задан (отличать от "0"). */
+  creditLimitMinor: string | null;
+  /** true → продажи точки заблокированы. */
+  salesBlocked: boolean;
+  /** Причина блокировки; `null`, если точка не заблокирована. */
+  blockReason: BlockReason | null;
+}
+
+/** Query-параметры A20: пагинация (limit ≤ 100) + фильтры ленты лимитов. */
+export interface LimitsListParams extends ListParams {
+  /** ILIKE по имени точки (регистронезависимо). */
+  search?: string;
+  /** Фильтр по закреплённому ТП (uuid; не-uuid → 422). */
+  salesRepId?: string;
+  /** true → только заблокированные, false → только незаблокированные, отсутствует → все. */
+  blocked?: boolean;
+}
+
 /** Query-параметры A17 (фильтр по региону). */
 export interface ReceivablesSummaryParams {
   region?: string;
@@ -128,6 +166,9 @@ export const receivablesApi = {
   /** A18 — реестр должников (пагинация). */
   debtors: (params?: DebtorsListParams) =>
     http.get<Paginated<Debtor>>(RECEIVABLES_DEBTORS, { params }).then((r) => r.data),
+  /** A20 — лента лимитов и блокировок (пагинация {data,hasNextPage}; фильтры в params). */
+  limits: (params?: LimitsListParams) =>
+    http.get<Paginated<LimitRow>>(LIMITS, { params }).then((r) => r.data),
   /** A19 — сверка дебиторки точки. */
   getPoint: (pointId: string) =>
     http.get<PointReceivable>(receivablesPoint(pointId)).then((r) => r.data),

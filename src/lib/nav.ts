@@ -101,7 +101,8 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: '/receivables', label: 'Сводка дебиторки', icon: Wallet, roles: ['admin'] },
       { path: '/receivables/debtors', label: 'Должники', icon: UsersRound, roles: ['admin'] },
-      { path: '/limits', label: 'Лимиты', icon: SlidersHorizontal, roles: ['admin'] },
+      // A20 — бэкенд (Wave 9) открыл ленту лимитов admin + supervisor (свой скоуп ТП).
+      { path: '/limits', label: 'Лимиты', icon: SlidersHorizontal, roles: ['admin', 'supervisor'] },
     ],
   },
   {
