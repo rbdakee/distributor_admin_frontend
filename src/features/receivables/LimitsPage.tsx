@@ -29,6 +29,7 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { BlockReasonBadge } from '@/components/status/badges';
 import { formatMinorToTenge } from '@/lib/money';
 import { getRole, canDo } from '@/lib/scope';
+import { unblockDescription } from '@/lib/block-reason';
 import { toastApiError } from '@/lib/errors';
 import { useAuthStore } from '@/features/auth/store';
 import { ExportButton } from '@/features/exports/ExportButton';
@@ -360,7 +361,8 @@ export function LimitsPage() {
         open={dialog?.kind === 'unblock'}
         onOpenChange={(v) => !v && setDialog(null)}
         title="Снять блокировку продаж?"
-        description="Основание обязательно — попадёт в журнал аудита."
+        // Для auto_* причин предупреждаем, что снятие временное (см. lib/block-reason.ts).
+        description={unblockDescription(dialog?.kind === 'unblock' ? dialog.row.blockReason : null)}
         confirmLabel="Снять блокировку"
         withReason
         reasonRequired

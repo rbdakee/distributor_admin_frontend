@@ -22,6 +22,7 @@ import { PointStatusBadge, BlockReasonBadge } from '@/components/status/badges';
 import { formatMinorToTenge } from '@/lib/money';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, canDo } from '@/lib/scope';
+import { unblockDescription } from '@/lib/block-reason';
 import { useAuthStore } from '@/features/auth/store';
 import type { Point } from '@/api/points.api';
 import { usePoint, usePointLifecycle } from './queries';
@@ -329,7 +330,8 @@ export function PointDetailPage() {
         open={dialog === 'unblock'}
         onOpenChange={(v) => !v && setDialog(null)}
         title="Снять блокировку продаж?"
-        description="Основание обязательно — попадёт в журнал аудита."
+        // Для auto_* причин предупреждаем, что снятие временное (см. lib/block-reason.ts).
+        description={unblockDescription(point.blockReason)}
         confirmLabel="Снять блокировку"
         withReason
         reasonRequired

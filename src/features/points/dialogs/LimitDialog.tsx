@@ -5,7 +5,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { FieldError } from '@/components/ui/field-error';
 import { MoneyInput } from '@/components/form/MoneyInput';
-import { Loader2 } from 'lucide-react';
+import { LIMIT_NOT_SET_HINT } from '@/lib/block-reason';
+import { Info, Loader2 } from 'lucide-react';
 
 interface LimitDialogProps {
   open: boolean;
@@ -46,6 +47,9 @@ export function LimitDialog({
 
   const amountError =
     touched && (minor === '' || !/^\d+$/.test(minor)) ? 'Укажите корректную сумму' : undefined;
+
+  // Лимит ещё не задан: бэкенд не принимает null на PATCH /limit → сброс обратно невозможен.
+  const notSetYet = currentLimitMinor === null || currentLimitMinor === undefined;
 
   // Основание обязательно (K7) — пустой/пробельный reason не даёт подтвердить.
   const trimmedReason = reason.trim();
@@ -89,6 +93,12 @@ export function LimitDialog({
             error={amountError}
           />
           <FieldError message={amountError} />
+          {notSetYet && (
+            <p className="flex gap-1.5 text-xs text-muted-foreground">
+              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+              <span>{LIMIT_NOT_SET_HINT}</span>
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
