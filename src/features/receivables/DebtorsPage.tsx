@@ -19,6 +19,9 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { formatMinorToTenge } from '@/lib/money';
 import { ExportButton } from '@/features/exports/ExportButton';
+import { UserSelect } from '@/features/points/UserSelect';
+import { toUserOptions } from '@/features/points/lib';
+import { useSalesRepsLookup } from '@/features/points/queries';
 import type { Debtor, DebtorsListParams } from '@/api/receivables.api';
 import { useDebtors } from './queries';
 
@@ -38,29 +41,46 @@ function DebtorStatusBadge({ blocked }: { blocked: boolean }) {
 }
 
 /**
- * A18 — Реестр должников: фильтр по статусу продаж + таблица/карточки + пагинация.
+ * A18 — Реестр должников: фильтры (ТП, статус продаж) + таблица/карточки + пагинация.
  * Денежные поля — minor-строки; формат через formatMinorToTenge. Строка ведёт на
  * карточку сверки точки A19 (/receivables/points/:id). Контракт списка — {data,hasNextPage}
- * (без total), сортировка/доп.фильтры (region/salesRepId) пока не подтверждены бэком.
+ * (без total).
+ *
+ * Фильтры: `salesRepId` — живой (экран сейчас admin-only по меню; бэкенд пускает и supervisor'а —
+ * для него фильтр стал бы доп. сужением внутри его ТП); `blocked` — см. комментарий у состояния ниже;
+ * `region` на ленте должников не заводим (решение владельца 2026-07-30: регион — свободный
+ * текст без справочника, разрез по нему ненадёжен).
  */
 export function DebtorsPage() {
   const navigate = useNavigate();
 
   /* ─── Состояние фильтров ─── */
+  const [salesRepId, setSalesRepId] = useState<string | undefined>(undefined);
   // undefined → «Все»; true → только заблокированные.
+  // ВНИМАНИЕ: на момент правки бэкенд `blocked` в /receivables/debtors ещё не принимает —
+  // ключ молча срезается `whitelist: true`, список приходит полный. Фикс у них в работе
+  // (R2 в handoffs/BACKEND_REQUEST_supervisor-limits-and-debtors-blocked.md); параметр шлём
+  // заранее — экран заработает без наших правок, как только выкатят.
   const [blocked, setBlocked] = useState<boolean | undefined>(undefined);
   const [page, setPage] = useState(1);
 
-  // TODO: фильтры region/salesRepId добавить, когда бэкенд подтвердит их в контракте A18.
+  const reps = useSalesRepsLookup();
+  const repOptions = useMemo(() => toUserOptions(reps.data?.data), [reps.data]);
 
   const params: DebtorsListParams = useMemo(() => {
     const p: DebtorsListParams = { page, limit: LIMIT };
+    if (salesRepId) p.salesRepId = salesRepId;
     if (blocked) p.blocked = true;
     return p;
-  }, [page, blocked]);
+  }, [page, salesRepId, blocked]);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useDebtors(params);
   const debtors = data?.data ?? [];
+
+  function changeSalesRep(value: string | undefined) {
+    setSalesRepId(value);
+    setPage(1);
+  }
 
   function changeStatus(value: string) {
     setBlocked(value === STATUS_BLOCKED ? true : undefined);
@@ -68,6 +88,7 @@ export function DebtorsPage() {
   }
 
   function resetFilters() {
+    setSalesRepId(undefined);
     setBlocked(undefined);
     setPage(1);
   }
@@ -153,15 +174,31 @@ export function DebtorsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="min-w-0 flex-1 text-xl font-semibold sm:text-2xl">Должники</h1>
-        {/* Бэкенд выгружает реестр должников целиком (фильтр `blocked` в выгрузке §12 не
-            применяется); `salesRepId` прокинут на будущее (паритет фильтров — P3). */}
+        {/* `salesRepId` выгрузка учитывает; `blocked` пока игнорирует — бэкенд доводит паритет
+            экрана и файла (R2), шлём заранее. */}
         <ExportButton
           report="debtors"
-          filters={{ blocked: blocked || undefined }}
+          filters={{ salesRepId, blocked: blocked || undefined }}
         />
       </div>
 
       <FilterBar onReset={resetFilters}>
+        <div className="space-y-1.5 md:w-48">
+          <Label htmlFor="flt-rep" className="md:sr-only">
+            ТП
+          </Label>
+          <UserSelect
+            id="flt-rep"
+            value={salesRepId}
+            onChange={changeSalesRep}
+            options={repOptions}
+            placeholder="ТП"
+            withAll
+            allLabel="Все ТП"
+            loading={reps.isLoading}
+          />
+        </div>
+
         <div className="space-y-1.5 md:w-56">
           <Label htmlFor="flt-status" className="md:sr-only">
             Статус
@@ -187,8 +224,8 @@ export function DebtorsPage() {
           icon={Wallet}
           title="Должников нет"
           hint={
-            blocked
-              ? 'Заблокированных должников не найдено.'
+            salesRepId || blocked
+              ? 'Измените фильтры — по текущему запросу должников нет.'
               : 'По текущим данным задолженностей нет.'
           }
         />
