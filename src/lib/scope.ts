@@ -60,18 +60,42 @@ const ADMIN_ONLY_ACTIONS: ReadonlySet<string> = new Set([
   'audit.view', // журнал аудита (A25) — admin
   'settings.edit', // системные настройки (A29) — admin
   'cashRefunds.manage', // очередь денежных возвратов (A16) — admin
-  'points.lifecycle', // activate/suspend/archive/block/unblock/limit точки (A8) — admin
+  'points.lifecycle', // create/update/activate/suspend/archive точки (A7–A9) — admin
   'warehouse.manage', // создание/правка/корректировка складов (A21) — admin
 ]);
 
 /**
+ * Действия с ЯВНЫМ списком ролей — для случаев «не admin-only, но и не всем».
+ *
+ * Нужна отдельно от {@link ADMIN_ONLY_ACTIONS}, потому что «нет в admin-only» у нас означает
+ * «разрешено всем прочим ролям», включая warehouse. Здесь права раздаются точечно.
+ *
+ * `points.limitBlock` — кредитный лимит и блокировка/разблокировка продаж точки
+ * (`PATCH /points/:id/limit`, `POST /points/:id/block|unblock`; экраны A8 и A20).
+ * Открыто admin + supervisor (решение владельца 2026-07-30): supervisor управляет лимитами и
+ * блокировками в своём скоупе. Сужение до его точек делает бэкенд; warehouse к точкам не привязан.
+ * Остальной lifecycle точки (activate/suspend/archive/создание/правка) остаётся admin-only выше.
+ *
+ * ВНИМАНИЕ: бэкенд на момент правки ещё держит `@Roles(admin)` на этих трёх мутациях —
+ * до его промоута supervisor получит 403 (`SCOPE_FORBIDDEN`/`FORBIDDEN`). Запрос отправлен:
+ * `handoffs/BACKEND_REQUEST_supervisor-limits-and-debtors-blocked.md` (R1). Если промоут затянется —
+ * убрать 'supervisor' из списка ниже (одна правка, гейты экранов не трогать).
+ */
+const ACTION_ROLES: Readonly<Record<string, readonly WebRole[]>> = {
+  'points.limitBlock': ['admin', 'supervisor'],
+};
+
+/**
  * Разрешено ли действие роли.
- * admin — суперсет: всё разрешено. Прочие роли — запрещены для admin-only действий из карты;
+ * Сначала — явная карта ролей {@link ACTION_ROLES} (точечные права). Затем: admin — суперсет,
+ * всё разрешено; прочие роли — запрещены для admin-only действий из {@link ADMIN_ONLY_ACTIONS},
  * остальное по умолчанию разрешено (точечные ограничения добивает бэкенд 403).
  * Без роли (`null`) — всё запрещено.
  */
 export function canDo(action: string, role: WebRole | null): boolean {
   if (role === null) return false;
+  const explicit = ACTION_ROLES[action];
+  if (explicit) return explicit.includes(role);
   if (role === 'admin') return true;
   return !ADMIN_ONLY_ACTIONS.has(action);
 }

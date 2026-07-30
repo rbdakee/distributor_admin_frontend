@@ -43,12 +43,20 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 type DialogKind = 'activate' | 'suspend' | 'archive' | 'block' | 'unblock' | null;
 
-/** A8 — Карточка точки: реквизиты, мини-карта, вкладки, действия жизненного цикла. */
+/**
+ * A8 — Карточка точки: реквизиты, мини-карта, вкладки, действия жизненного цикла.
+ *
+ * Панель действий гейтится ДВУМЯ правами (см. lib/scope.ts):
+ * - `points.lifecycle` (admin) — редактирование, активация, приостановка, архивация;
+ * - `points.limitBlock` (admin + supervisor) — кредитный лимит и блок/разблок продаж; те же три
+ *   мутации доступны из ленты A20 «Лимиты и блокировки», права должны совпадать.
+ */
 export function PointDetailPage() {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const role = getRole(useAuthStore((s) => s.user));
-  const canManage = canDo('points.lifecycle', role); // admin-only действия
+  const canManage = canDo('points.lifecycle', role); // редактирование/активация/приостановка/архив — admin
+  const canLimitBlock = canDo('points.limitBlock', role); // лимит + блок/разблок — admin + supervisor
 
   const { data, isLoading, isError, error, refetch } = usePoint(id);
   const lifecycle = usePointLifecycle();
@@ -127,46 +135,58 @@ export function PointDetailPage() {
           ))}
       </div>
 
-      {/* Действия (admin) */}
-      {canManage && (
+      {/* Действия: lifecycle — admin; лимит и блокировки — admin + supervisor */}
+      {(canManage || canLimitBlock) && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => navigate(`/points/${point.id}/edit`)}>
-            <Pencil />
-            Редактировать
-          </Button>
-          {canActivate && (
-            <Button variant="outline" size="sm" onClick={() => setDialog('activate')}>
-              <CheckCircle2 />
-              Активировать
-            </Button>
+          {canManage && (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => navigate(`/points/${point.id}/edit`)}
+              >
+                <Pencil />
+                Редактировать
+              </Button>
+              {canActivate && (
+                <Button variant="outline" size="sm" onClick={() => setDialog('activate')}>
+                  <CheckCircle2 />
+                  Активировать
+                </Button>
+              )}
+              {canSuspend && (
+                <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>
+                  <PauseCircle />
+                  Приостановить
+                </Button>
+              )}
+              {canArchive && (
+                <Button variant="outline" size="sm" onClick={() => setDialog('archive')}>
+                  <Archive />
+                  Архивировать
+                </Button>
+              )}
+            </>
           )}
-          {canSuspend && (
-            <Button variant="outline" size="sm" onClick={() => setDialog('suspend')}>
-              <PauseCircle />
-              Приостановить
-            </Button>
+          {canLimitBlock && (
+            <>
+              {point.salesBlocked ? (
+                <Button variant="outline" size="sm" onClick={() => setDialog('unblock')}>
+                  <ShieldCheck />
+                  Снять блокировку
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" onClick={() => setDialog('block')}>
+                  <Ban />
+                  Заблокировать продажи
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
+                <CreditCard />
+                Изменить лимит
+              </Button>
+            </>
           )}
-          {canArchive && (
-            <Button variant="outline" size="sm" onClick={() => setDialog('archive')}>
-              <Archive />
-              Архивировать
-            </Button>
-          )}
-          {point.salesBlocked ? (
-            <Button variant="outline" size="sm" onClick={() => setDialog('unblock')}>
-              <ShieldCheck />
-              Снять блокировку
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" onClick={() => setDialog('block')}>
-              <Ban />
-              Заблокировать продажи
-            </Button>
-          )}
-          <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
-            <CreditCard />
-            Изменить лимит
-          </Button>
         </div>
       )}
 

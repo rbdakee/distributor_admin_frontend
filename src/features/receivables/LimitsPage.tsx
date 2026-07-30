@@ -73,13 +73,15 @@ function BlockCell({ row }: { row: LimitRow }) {
  *
  * Чтение — GET /admin/limits (Wave 9), доступ admin + supervisor (свой скоуп — бэкенд
  * добивает 403). Запись (изменить лимит / блок / разблок) — через УЖЕ ЖИВЫЕ мутации точек,
- * гейтится `points.lifecycle` (admin). Долг в ленте не приходит — «Открыть точку» ведёт на
- * карточку A8 (а оттуда — на сверку дебиторки A19). Контракт списка — {data,hasNextPage}.
+ * гейтится `points.limitBlock` (admin + supervisor, см. lib/scope.ts). Долг в ленте не приходит —
+ * «Открыть точку» ведёт на карточку A8 (а оттуда — на сверку дебиторки A19).
+ * Контракт списка — {data,hasNextPage}.
  */
 export function LimitsPage() {
   const navigate = useNavigate();
   const role = getRole(useAuthStore((s) => s.user));
-  const canManage = canDo('points.lifecycle', role); // изменение лимита/блокировки — admin
+  // Изменение лимита/блокировки — admin + supervisor (в своём скоупе; сужение за бэкендом).
+  const canManage = canDo('points.limitBlock', role);
 
   /* ─── Состояние фильтров ─── */
   const [search, setSearch] = useState('');
