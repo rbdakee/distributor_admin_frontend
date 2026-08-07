@@ -19,7 +19,7 @@ import { cashDeskHandlers } from './cashDesk';
  * Полный набор (`handlers`) используется node-окружением (vitest/jsdom): фикстуры
  * всех доменов остаются доступны будущим тестам. Браузерный dev-воркер берёт
  * только `browserHandlers` — домены без живого бэка (Wave 5). Остальное в dev
- * уходит на живой `:3100` (live-wiring 2026-06-17).
+ * уходит на живой бэк по адресу `API_BASE_URL` (live-wiring 2026-06-17).
  */
 export const handlers: RequestHandler[] = [
   ...commonHandlers,
@@ -38,14 +38,12 @@ export const handlers: RequestHandler[] = [
 
 /**
  * Браузерный (dev) набор — ТОЛЬКО домены, у которых бэка ещё нет (Wave 5):
- * sync-monitor, audit. Всё остальное dev-фронт берёт с живого `:3100`.
+ * sync-monitor, audit. Всё остальное dev-фронт берёт с живого бэка (`API_BASE_URL`).
  * Снятие мока с готовых доменов выполнено в рамках live-wiring 2026-06-17
- * (см. handoffs/BACKEND_HANDOFF_live-wiring_2026-06-17.md).
+ * (см. handoffs/BACKEND_HANDOFF_live-wiring_2026-06-17.md); A30 «Касса компании»
+ * снята с мока 2026-08-07, когда стенд с Wave 14 подтверждённо поднялся.
  */
 export const browserHandlers: RequestHandler[] = [
   ...syncHandlers, // GET /sync/monitor, /sync/errors, POST /sync/errors/:id/close — admin-монитора нет
   ...auditHandlers, // GET /audit — отложен в Wave 5
-  // A30 «Касса компании» (Wave 14): бэкенд написан, но dev-стенд :3100 ещё не переразвёрнут.
-  // ⚠ ПОСЛЕ ПРОМОУТА БЭКА эту строку убрать — раздел уйдёт на живой бэк без других правок.
-  ...cashDeskHandlers,
 ];
