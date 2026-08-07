@@ -106,6 +106,13 @@ export function DocumentCorrectDialog({ open, onOpenChange, doc }: DocumentCorre
     label: it.name ?? it.productId,
   }));
 
+  /**
+   * Wave 14: счётчик van-реестра выбирается ТИПОМ ДОКУМЕНТА, поля `counter` в этом теле нет.
+   * `sale`/`delivery` → остаток машины, `return` → «к возврату» (движение `correction_return`).
+   * Тело запроса и ответ не менялись — изменилась семантика, поэтому предупреждаем словами.
+   */
+  const correctsToReturn = registry === 'van' && doc.docType === 'return';
+
   function handleConfirm() {
     if (loading) return;
     if (!amountPositive || trimmedReason.length < REASON_MIN || !productOk) {
@@ -196,6 +203,12 @@ export function DocumentCorrectDialog({ open, onOpenChange, doc }: DocumentCorre
               </SelectContent>
             </Select>
             <FieldError message={productError} />
+            {correctsToReturn && (
+              <p className="text-sm text-muted-foreground">
+                Это возвратная накладная — правка изменит счётчик «к возврату на склад», а не
+                остаток в машине. Нехватка в ответе тоже будет означать нехватку «к возврату».
+              </p>
+            )}
           </div>
         )}
 

@@ -42,9 +42,16 @@ export interface VanInventoryRow {
 }
 
 /**
- * Позиция сверки van-остатка по товару. Формула остатка (план §8):
- * loaded − sold − delivered + returned − handedOver = expected; actual — факт;
- * mismatch = expected − actual (≠'0' → расхождение). Все числовые — minor-строки.
+ * Позиция сверки van-остатка по товару. С Wave 14 у ТП ДВА независимых счётчика,
+ * и у каждого своя тройка ожидание/факт/расхождение:
+ *
+ * - остаток машины: `loaded − sold − delivered − handedOver = expected`, факт `actual`,
+ *   `mismatch = expected − actual`. ⚠ `returned` в остаток БОЛЬШЕ НЕ ВХОДИТ;
+ * - «к возврату»: `returned − handedOverReturn = expectedToReturn`, факт `toReturn`,
+ *   `mismatchToReturn = expectedToReturn − toReturn`.
+ *
+ * Складывать `actual` и `toReturn` нельзя — это разные категории.
+ * Все числовые поля — minor-строки.
  */
 export interface VanReconItem {
   productId: string;
@@ -53,33 +60,64 @@ export interface VanReconItem {
   loaded: string;
   sold: string;
   delivered: string;
+  /** Принято возвратов от клиентов — двигает «к возврату», НЕ остаток машины. */
   returned: string;
+  /** Сдано на склад из остатка машины. */
   handedOver: string;
   expected: string;
   actual: string;
-  /** Расхождение факта и ожидаемого (minor-строка; '0' → совпадает). */
+  /** Расхождение по остатку машины (minor-строка; '0' → совпадает). */
   mismatch: string;
-  /** Подлежит возврату на склад (minor-строка). */
+  /** Сдано на склад из «к возврату» (Wave 14). */
+  handedOverReturn: string;
+  /** Ожидаемое «к возврату» = returned − handedOverReturn (Wave 14). */
+  expectedToReturn: string;
+  /** Фактически числится «к возврату» — аналог `actual` для второго счётчика. */
   toReturn: string;
+  /** Расхождение по «к возврату» = expectedToReturn − toReturn (Wave 14). */
+  mismatchToReturn: string;
   [k: string]: unknown;
 }
 
-/** Сверка van-остатка ТП: позиции + флаг наличия расхождений. */
+/**
+ * Сверка van-остатка ТП: позиции + флаг наличия расхождений.
+ *
+ * ⚠ `hasMismatch = true`, если ненулевой ЛЮБОЙ из ДВУХ mismatch хотя бы по одной позиции —
+ * с Wave 14 тревога может прийти от счётчика «к возврату», а не только от остатка машины.
+ */
 export interface VanReconciliation {
   salesRepId: string;
   /** Вложенное имя ТП `{ id, fullName }` (бэкенд встраивает, P2). */
   salesRep?: SalesRepRef;
   items: VanReconItem[];
-  /** Есть ли хоть одна позиция с расхождением (mismatch≠'0'). */
+  /** Есть ли позиция с расхождением по остатку ИЛИ по «к возврату». */
   hasMismatch: boolean;
   [k: string]: unknown;
 }
+
+/**
+ * Счётчик реестра ТП (Wave 14): остаток машины или «к возврату на склад».
+ *
+ * ⚠ Имя поля НАМЕРЕННО не совпадает с мобильным контрактом (там boolean `items[].toReturn`):
+ * в ответах admin имя `toReturn` занято БАЛАНСОМ счётчика, и одноимённое поле в запросе
+ * читалось бы как «увеличить к возврату», а не «списать оттуда». Симметрии нет — не искать.
+ */
+export type VanCounter = 'onHand' | 'toReturn';
 
 /** Позиция тела загрузки/сдачи: товар + неотрицательное количество (minor-строка). */
 export interface VanItemQtyDto {
   productId: string;
   /** Количество в минимальных единицах, строкой (неотрицательное). */
   qtyMinor: string;
+  /**
+   * Из какого счётчика списывать (Wave 14). Необязательное, дефолт `'onHand'`;
+   * неизвестное значение → `422 VALIDATION`. Используется только в `handover`.
+   *
+   * ⚠ ОДНА ПОЗИЦИЯ = ОДИН СЧЁТЧИК. Сдать по одному товару и обычный, и возвратный остаток —
+   * это ДВЕ позиции с одинаковым `productId`; бэкенд это принимает (проводка на каждую
+   * позицию, всё в одной транзакции), схлопывать на клиенте не нужно.
+   */
+  counter?: VanCounter;
 }
 
 /** Тело POST /van-inventory/:repId/load — перенос/перецепка остатка (onHand+). */
@@ -87,19 +125,28 @@ export interface VanLoadDto {
   items: VanItemQtyDto[];
 }
 
-/** Тело POST /van-inventory/:repId/handover — сдача товара на склад. */
+/**
+ * Тело POST /van-inventory/:repId/handover — сдача товара на склад.
+ *
+ * ⚠ Ручка ОДНОСТОРОННЯЯ: на склад она ничего не приходует (в отличие от мобильного
+ * `van_return`). Приход оформляется через `POST /warehouses/:id/receipt`.
+ * Без `counter` возвратный товар вывести НЕЛЬЗЯ — форма обязана дать выбор категории.
+ */
 export interface VanHandoverDto {
   items: VanItemQtyDto[];
 }
 
 /**
  * Тело POST /van-inventory/:repId/correct — ОПАСНАЯ точечная корректировка.
- * `deltaMinor` — ЗНАКОВАЯ minor-строка (может быть отрицательной); `reason` обязателен.
+ * `deltaMinor` — ЗНАКОВАЯ minor-строка, НЕ ноль (D58); `reason` обязателен.
  */
 export interface VanCorrectDto {
   productId: string;
   /** Знаковая дельта в минимальных единицах (строкой, напр. `'-120'`). */
   deltaMinor: string;
+  /** Какой счётчик правим (Wave 14). Дефолт `'onHand'` → движение `correction`; */
+  /** `'toReturn'` → движение `correction_return`, правится ТОЛЬКО «к возврату». */
+  counter?: VanCounter;
   reason: string;
 }
 

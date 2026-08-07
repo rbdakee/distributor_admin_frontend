@@ -21,18 +21,54 @@ export function toProductOptions(products: Product[] | undefined): ProductOption
   }));
 }
 
-/** Колонки сверки van-остатка: ключ позиции + ru-подпись. Порядок = формула остатка. */
-export const RECON_COLUMNS = [
+import type { VanCounter, VanReconItem } from '@/api/vanInventory.api';
+
+/** Колонка сверки: ключ позиции + ru-подпись. */
+export interface ReconColumn {
+  key: keyof VanReconItem & string;
+  label: string;
+}
+
+/**
+ * Колонки счётчика «остаток в машине». Порядок = формула:
+ * загружено − продано − доставлено − сдано = ожидается.
+ * ⚠ «Возвращено» здесь БОЛЬШЕ НЕТ — с Wave 14 возврат от клиента остаток не увеличивает.
+ */
+export const ON_HAND_COLUMNS: ReconColumn[] = [
   { key: 'loaded', label: 'Загружено' },
   { key: 'sold', label: 'Продано' },
   { key: 'delivered', label: 'Доставлено' },
-  { key: 'returned', label: 'Возвращено' },
   { key: 'handedOver', label: 'Сдано' },
   { key: 'expected', label: 'Ожидается' },
   { key: 'actual', label: 'Факт' },
   { key: 'mismatch', label: 'Расхождение' },
-  { key: 'toReturn', label: 'К возврату' },
-] as const;
+];
+
+/**
+ * Колонки счётчика «к возврату на склад». Формула:
+ * возвращено − сдано возвратного = ожидается.
+ */
+export const TO_RETURN_COLUMNS: ReconColumn[] = [
+  { key: 'returned', label: 'Возвращено' },
+  { key: 'handedOverReturn', label: 'Сдано возвратного' },
+  { key: 'expectedToReturn', label: 'Ожидается' },
+  { key: 'toReturn', label: 'Факт' },
+  { key: 'mismatchToReturn', label: 'Расхождение' },
+];
+
+/** Ключи расхождений — единственные, что подсвечиваются тревожно. */
+export const MISMATCH_KEYS = ['mismatch', 'mismatchToReturn'] as const;
+
+/** Подписи счётчиков для форм сдачи и корректировки. */
+export const COUNTER_OPTIONS: { value: VanCounter; label: string; hint: string }[] = [
+  { value: 'onHand', label: 'Остаток в машине', hint: 'обычный товар к продаже' },
+  { value: 'toReturn', label: 'К возврату на склад', hint: 'брак, просрочка, пересорт' },
+];
+
+/** Ru-подпись счётчика (для сообщений об ошибках и подтверждений). */
+export function counterLabel(counter: VanCounter): string {
+  return counter === 'toReturn' ? 'к возврату на склад' : 'остаток в машине';
+}
 
 /** Строка количества «положительна» (строго больше нуля) — для подсветки. */
 export function isPositiveQty(qtyMinor: string): boolean {

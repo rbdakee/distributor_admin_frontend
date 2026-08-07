@@ -8,12 +8,10 @@ import { Pagination } from '@/components/data-table/Pagination';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { EmptyState } from '@/components/feedback/EmptyState';
-import { cn } from '@/lib/cn';
 import { formatQty } from '@/lib/qty';
 import type { ListParams } from '@/api/types';
 import type { VanInventoryRow } from '@/api/vanInventory.api';
 import { useVanInventory } from './queries';
-import { isPositiveQty } from './lib';
 
 const LIMIT = 50;
 
@@ -57,16 +55,11 @@ export function VanInventoryPage() {
       {
         id: 'toReturn',
         header: 'К возврату',
-        cell: ({ row }) => {
-          const v = row.original.toReturnMinor;
-          return (
-            <span
-              className={cn('tabular-nums', isPositiveQty(v) && 'font-medium text-warning')}
-            >
-              {formatQty(v)}
-            </span>
-          );
-        },
+        // ⚠ Без тревожной подсветки: с Wave 14 счётчик живой, и «>0 → warning» красило бы
+        // почти каждого ТП. Расхождения видны в карточке сверки, в списке их признака нет.
+        cell: ({ row }) => (
+          <span className="tabular-nums">{formatQty(row.original.toReturnMinor)}</span>
+        ),
       },
       {
         id: 'positions',
@@ -89,11 +82,7 @@ export function VanInventoryPage() {
       </div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">К возврату</span>
-        <span
-          className={cn('tabular-nums', isPositiveQty(r.toReturnMinor) && 'font-medium text-warning')}
-        >
-          {formatQty(r.toReturnMinor)}
-        </span>
+        <span className="tabular-nums">{formatQty(r.toReturnMinor)}</span>
       </div>
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">Позиции</span>

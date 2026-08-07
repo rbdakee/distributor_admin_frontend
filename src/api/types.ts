@@ -67,8 +67,24 @@ export type ConfigSource = 'standard' | 'override';
 /** Типы движений склада (common §7.13). */
 export type WarehouseMovement = 'issue_to_rep' | 'shipment' | 'receipt' | 'correction';
 
-/** Типы движений товара у ТП (common §7.13). */
-export type VanMovement = 'load' | 'sale' | 'delivery' | 'return' | 'handover' | 'correction';
+/**
+ * Типы движений товара у ТП (common §7.13). С Wave 14 их ВОСЕМЬ вместо шести —
+ * тип движения говорит, КАКОЙ счётчик оно двинуло:
+ * `load`/`sale`/`delivery`/`handover`/`correction` → `onHand`;
+ * `return`/`handover_return`/`correction_return` → `toReturn`.
+ *
+ * ⚠ `return` (возврат от клиента) больше НЕ увеличивает остаток машины: бракованный,
+ * просроченный и пересортный товар нельзя продать заново.
+ */
+export type VanMovement =
+  | 'load'
+  | 'sale'
+  | 'delivery'
+  | 'return'
+  | 'handover'
+  | 'handover_return'
+  | 'correction'
+  | 'correction_return';
 
 /** Типы движений наличных ТП (common §7.13). */
 export type CashMovementType = 'payment_in' | 'refund_out' | 'deposit' | 'correction';

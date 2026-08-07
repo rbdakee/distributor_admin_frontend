@@ -15,9 +15,9 @@ import { QtyInput } from '@/components/form/QtyInput';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import { isMultipleOf } from '@/lib/qty';
-import type { VanItemQtyDto } from '@/api/vanInventory.api';
+import type { VanCounter, VanItemQtyDto } from '@/api/vanInventory.api';
 import { useProductsLookup, useVanHandover } from '../queries';
-import { toProductOptions, isPositiveQty } from '../lib';
+import { toProductOptions, isPositiveQty, COUNTER_OPTIONS, counterLabel } from '../lib';
 
 interface HandoverDialogProps {
   open: boolean;
@@ -29,15 +29,32 @@ interface LineItem {
   uid: string;
   productId: string;
   qtyMinor: string;
+  /** Из какого счётчика списывать — обычный остаток или «к возврату» (Wave 14). */
+  counter: VanCounter;
 }
 
 let uidSeq = 0;
-const newLine = (): LineItem => ({ uid: `h${uidSeq++}`, productId: '', qtyMinor: '0' });
+const newLine = (): LineItem => ({
+  uid: `h${uidSeq++}`,
+  productId: '',
+  qtyMinor: '0',
+  counter: 'onHand',
+});
+
+/** Ключ строки для контроля дублей: пара «товар + счётчик», а не один товар. */
+const lineKey = (l: LineItem) => `${l.productId}|${l.counter}`;
 
 /**
- * A22 — диалог «Сдача на склад»: возврат товара ТП на склад. Список строк
- * «товар + количество» (кратно упаковке). POST /van-inventory/:repId/handover.
- * 422 INSUFFICIENT_VAN_STOCK — у ТП недостаточно остатка для сдачи.
+ * A22 — диалог «Сдача на склад»: вывод товара из машины ТП.
+ * POST /van-inventory/:repId/handover, 422 INSUFFICIENT_VAN_STOCK.
+ *
+ * ⚠ С Wave 14 у каждой строки есть ВЫБОР СЧЁТЧИКА: без него возвратный товар вывести
+ * невозможно — запрос либо упрётся в 422 (в остатке машины его нет), либо спишет чужой
+ * остаток и оставит «к возврату» висеть.
+ *
+ * Одна позиция = один счётчик, поэтому сдать по одному товару и обычный, и возвратный
+ * остаток — это ДВЕ строки с одинаковым товаром. Бэкенд это принимает (проводка на каждую
+ * позицию, всё в одной транзакции), дублем считается только повтор пары «товар + счётчик».
  */
 export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProps) {
   const products = useProductsLookup(open);
@@ -76,9 +93,10 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
     return undefined;
   }
 
+  /* Дубль — только повтор ПАРЫ «товар + счётчик»: один товар в двух категориях допустим. */
   const hasDuplicates = useMemo(() => {
-    const ids = lines.map((l) => l.productId).filter(Boolean);
-    return new Set(ids).size !== ids.length;
+    const keys = lines.filter((l) => l.productId).map(lineKey);
+    return new Set(keys).size !== keys.length;
   }, [lines]);
 
   async function handleSubmit() {
@@ -89,7 +107,7 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
 
     const items: VanItemQtyDto[] = lines
       .filter((l) => l.productId && isPositiveQty(l.qtyMinor))
-      .map((l) => ({ productId: l.productId, qtyMinor: l.qtyMinor }));
+      .map((l) => ({ productId: l.productId, qtyMinor: l.qtyMinor, counter: l.counter }));
 
     try {
       await mutation.mutateAsync({ items });
@@ -98,7 +116,11 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
     } catch (err) {
       const apiErr = parseApiError(err);
       if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_VAN_STOCK') {
-        toast.error('Недостаточно остатка у ТП для сдачи — уменьшите количество');
+        // Счётчик в ошибке бэкенд не называет — подсказываем по составу формы.
+        const counters = [...new Set(lines.filter((l) => l.productId).map((l) => l.counter))];
+        const where =
+          counters.length === 1 ? ` (${counterLabel(counters[0])})` : ' — проверьте оба счётчика';
+        toast.error(`Недостаточно остатка у ТП для сдачи${where} — уменьшите количество`);
         return;
       }
       toastApiError(err);
@@ -110,7 +132,7 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
       open={open}
       onOpenChange={(v) => (busy ? undefined : onOpenChange(v))}
       title="Сдача товара на склад"
-      description="Возврат остатка ТП на склад. Нельзя сдать больше, чем есть у ТП."
+      description="Вывод остатка из машины ТП. Категорию выбирайте по каждой строке; на склад товар этой операцией НЕ приходуется — приём оформляется отдельно."
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
@@ -124,7 +146,7 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
     >
       <div className="space-y-4">
         {hasDuplicates && submitted && (
-          <FieldError message="Товар повторяется — объедините строки" />
+          <FieldError message="Товар с той же категорией повторяется — объедините строки" />
         )}
 
         {lines.map((l) => {
@@ -165,6 +187,26 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
                 >
                   <Trash2 />
                 </Button>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor={`ho-counter-${l.uid}`}>Категория</Label>
+                <Select
+                  value={l.counter}
+                  onValueChange={(v) => patchLine(l.uid, { counter: v as VanCounter })}
+                  disabled={busy}
+                >
+                  <SelectTrigger id={`ho-counter-${l.uid}`} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {COUNTER_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label} — {o.hint}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
