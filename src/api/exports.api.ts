@@ -7,7 +7,14 @@ import { EXPORTS, exportById } from './endpoints';
  * форматирует сериализатор бэка; здесь только конверт задачи.
  */
 
-/** Тип отчёта выгрузки (admin §12 — 13 типов; значения совпадают с enum бэкенда). */
+/**
+ * Тип отчёта выгрузки (admin §12 — 14 типов; значения совпадают с enum бэкенда).
+ *
+ * ⚠ `cash` (наличные ТП, A23) и `cash_desk` (касса компании, A30) — РАЗНЫЕ отчёты.
+ * `cash_desk` доступен только роли `admin` и **не понимает `filters` вообще**
+ * (`scopeKind: 'none'`): период/тип в теле не применятся и 422 не дадут — файл
+ * всегда приходит полной лентой. Единственный параметр — `format`.
+ */
 export type ExportReport =
   | 'visits'
   | 'documents'
@@ -16,6 +23,7 @@ export type ExportReport =
   | 'points'
   | 'van_inventory'
   | 'cash'
+  | 'cash_desk'
   | 'warehouse_stock'
   | 'warehouse_movements'
   | 'limits'

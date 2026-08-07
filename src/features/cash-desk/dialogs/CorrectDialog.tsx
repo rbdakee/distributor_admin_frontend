@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import { Loader2, Minus, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { FieldError } from '@/components/ui/field-error';
+import { MoneyInput } from '@/components/form/MoneyInput';
+import { formatMinorToTenge, isPositiveMinor, parseMinor } from '@/lib/money';
+import { parseApiError, toastApiError } from '@/lib/errors';
+import { cn } from '@/lib/cn';
+import { useCashDeskCorrect } from '../queries';
+
+interface CorrectDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Текущий баланс кассы — для подсказки и предупреждения о выходе в минус. */
+  balanceMinor: string;
+}
+
+type Sign = '+' | '-';
+const REASON_MIN = 3;
+
+/**
+ * A30 — корректировка кассы компании (ОПАСНОЕ), `POST /cash-desk/correct`.
+ * Знаковая дельта = переключатель +/− × модуль (MoneyInput) → знаковая minor-строка.
+ *
+ * ⚠ Нулевая дельта отвергается бэкендом (`422 VALIDATION`, ADR D58) — «ничего не менять»
+ * больше не работает, поэтому модуль обязателен строго > 0 ещё до отправки.
+ * Основание обязательно; результат ниже нуля → 422 INSUFFICIENT_CASH_DESK.
+ */
+export function CorrectDialog({ open, onOpenChange, balanceMinor }: CorrectDialogProps) {
+  const [sign, setSign] = useState<Sign>('+');
+  const [magnitude, setMagnitude] = useState('0');
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+
+  const correct = useCashDeskCorrect();
+  const loading = correct.isPending;
+
+  useEffect(() => {
+    if (open) {
+      setSign('+');
+      setMagnitude('0');
+      setReason('');
+      setTouched(false);
+    }
+  }, [open]);
+
+  const trimmedReason = reason.trim();
+  const magnitudeOk = isPositiveMinor(magnitude);
+  const amountError = touched && !magnitudeOk ? 'Введите сумму больше нуля' : undefined;
+  const reasonError =
+    touched && trimmedReason.length < REASON_MIN
+      ? trimmedReason.length === 0
+        ? 'Укажите основание'
+        : `Не короче ${REASON_MIN} символов`
+      : undefined;
+
+  const deltaMinor = sign === '-' ? `-${magnitude}` : magnitude;
+  const overdraft =
+    sign === '-' && magnitudeOk && parseMinor(magnitude) > parseMinor(balanceMinor);
+
+  function handleConfirm() {
+    if (loading) return;
+    if (!magnitudeOk || trimmedReason.length < REASON_MIN) {
+      setTouched(true);
+      return;
+    }
+    void (async () => {
+      try {
+        await correct.mutateAsync({ deltaMinor, reason: trimmedReason });
+        toast.success('Корректировка применена');
+        onOpenChange(false);
+      } catch (err) {
+        const apiErr = parseApiError(err);
+        if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_CASH_DESK') {
+          toast.error('Результат уводит кассу ниже нуля — уменьшите сумму');
+          return;
+        }
+        if (apiErr.status === 422 && apiErr.code === 'REASON_REQUIRED') {
+          setTouched(true);
+          toast.error('Укажите основание');
+          return;
+        }
+        toastApiError(err);
+      }
+    })();
+  }
+
+  return (
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(v) => (loading ? undefined : onOpenChange(v))}
+      title="Корректировка кассы"
+      description="Опасное действие. Ручное изменение баланса кассы компании и основание попадут в журнал аудита."
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+            Отмена
+          </Button>
+          <Button type="button" variant="destructive" onClick={handleConfirm} disabled={loading}>
+            {loading && <Loader2 className="animate-spin" />}
+            Применить
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">
+          В кассе сейчас:{' '}
+          <span className="font-medium tabular-nums text-foreground">
+            {formatMinorToTenge(balanceMinor)}
+          </span>
+        </p>
+
+        <div className="space-y-1.5">
+          <Label>Направление</Label>
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              variant={sign === '+' ? 'default' : 'outline'}
+              className="flex-1"
+              onClick={() => setSign('+')}
+              disabled={loading}
+              aria-pressed={sign === '+'}
+            >
+              <Plus />
+              Увеличить
+            </Button>
+            <Button
+              type="button"
+              variant={sign === '-' ? 'destructive' : 'outline'}
+              className="flex-1"
+              onClick={() => setSign('-')}
+              disabled={loading}
+              aria-pressed={sign === '-'}
+            >
+              <Minus />
+              Уменьшить
+            </Button>
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="cd-correct-amount">Сумма корректировки</Label>
+          <MoneyInput
+            id="cd-correct-amount"
+            valueMinor={magnitude}
+            onChangeMinor={setMagnitude}
+            disabled={loading}
+            error={amountError}
+          />
+          <FieldError message={amountError} />
+          {magnitudeOk && (
+            <p
+              className={cn(
+                'text-sm tabular-nums',
+                sign === '-' ? 'text-destructive' : 'text-foreground',
+              )}
+            >
+              Итог: {sign === '-' ? '−' : '+'}
+              {formatMinorToTenge(magnitude)}
+            </p>
+          )}
+          {overdraft && (
+            <p className="text-sm text-destructive">
+              Больше остатка кассы — операция будет отклонена.
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="cd-correct-reason">
+            Основание<span className="text-destructive"> *</span>
+          </Label>
+          <Textarea
+            id="cd-correct-reason"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Причина корректировки (обязательно — для аудита)"
+            aria-invalid={Boolean(reasonError)}
+            disabled={loading}
+          />
+          <FieldError message={reasonError} />
+        </div>
+      </div>
+    </ResponsiveDialog>
+  );
+}

@@ -24,6 +24,7 @@ import {
   Warehouse,
   Truck,
   Coins,
+  Landmark,
   RefreshCw,
   ScrollText,
   BookOpen,
@@ -103,6 +104,9 @@ export const NAV_GROUPS: NavGroup[] = [
       { path: '/receivables/debtors', label: 'Должники', icon: UsersRound, roles: ['admin'] },
       // A20 — бэкенд (Wave 9) открыл ленту лимитов admin + supervisor (свой скоуп ТП).
       { path: '/limits', label: 'Лимиты', icon: SlidersHorizontal, roles: ['admin', 'supervisor'] },
+      // A30 (Wave 14) — деньги КОМПАНИИ, одна касса на тенант. Намеренно стоит здесь, а не
+      // рядом с «Наличные у ТП» (A23, группа «Склад и ТП»): разделы путать нельзя.
+      { path: '/cash-desk', label: 'Касса компании', icon: Landmark, roles: ['admin'] },
     ],
   },
   {

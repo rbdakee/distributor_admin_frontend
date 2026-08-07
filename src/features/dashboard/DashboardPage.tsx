@@ -14,12 +14,15 @@ import {
   Truck,
   Trophy,
   GraduationCap,
+  Landmark,
 } from 'lucide-react';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { formatMinorToTenge } from '@/lib/money';
 import { formatDate } from '@/lib/date';
+import { getRole, isAdmin } from '@/lib/scope';
+import { useAuthStore } from '@/features/auth/store';
 import { useDashboard } from './queries';
 import { WidgetCard } from './widgets/WidgetCard';
 import { AgingChart } from './widgets/AgingChart';
@@ -62,6 +65,7 @@ function DashboardSkeleton() {
 export function DashboardPage() {
   const navigate = useNavigate();
   const date = useMemo(() => todayIso(), []);
+  const admin = isAdmin(getRole(useAuthStore((s) => s.user)));
   const { data, isLoading, isError, error, refetch } = useDashboard(date);
 
   return (
@@ -217,6 +221,25 @@ export function DashboardPage() {
               alert={data.vanGoods.reconMismatches > 0}
               onClick={() => navigate('/van-inventory')}
             />
+
+            {/* Касса компании (A30) — только admin: у прочих ролей бэкенд обнуляет поле,
+                и «0 ₸» читалось бы как «касса пуста». Пока поля нет — виджет не рисуем. */}
+            {admin && data.cashDesk && (
+              <WidgetCard
+                title="Касса компании"
+                icon={Landmark}
+                value={formatMinorToTenge(data.cashDesk.balanceMinor)}
+                hint={
+                  data.cashDesk.reconMismatch ? (
+                    <span className="font-medium text-destructive">расхождение в сверке</span>
+                  ) : (
+                    'сверка сходится'
+                  )
+                }
+                alert={data.cashDesk.reconMismatch}
+                onClick={() => navigate('/cash-desk')}
+              />
+            )}
 
             {/* Лидер дня */}
             <WidgetCard

@@ -94,6 +94,28 @@ export function parseTengeToMinor(tenge: string): string {
 }
 
 /**
+ * Minor-строка → BigInt для сравнений (остаток vs сумма операции).
+ * Пустая/битая строка даёт `0n` — прямой `BigInt(x)` на таком вводе бросает.
+ */
+export function parseMinor(minor: string): bigint {
+  return normalizeMinor(minor);
+}
+
+/** Сумма строго больше нуля (для «требует внимания» и валидации модуля суммы). */
+export function isPositiveMinor(minor: string): boolean {
+  const compact = (minor ?? '').trim().replace(/\s/g, '');
+  if (!/^-?\d+$/.test(compact)) return false;
+  return normalizeMinor(compact) > 0n;
+}
+
+/** Сумма ≠ 0 (любой знак) — признак расхождения сверки. */
+export function isNonZeroMinor(minor: string): boolean {
+  const compact = (minor ?? '').trim().replace(/\s/g, '');
+  if (!/^-?\d+$/.test(compact)) return false;
+  return normalizeMinor(compact) !== 0n;
+}
+
+/**
  * Проверяет, что строка — корректный ввод суммы в ₸ (для zod-валидации формы).
  * Допускает целое или 1–2 знака после запятой/точки и пробелы-разделители разрядов.
  */

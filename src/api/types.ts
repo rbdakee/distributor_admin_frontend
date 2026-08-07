@@ -73,6 +73,20 @@ export type VanMovement = 'load' | 'sale' | 'delivery' | 'return' | 'handover' |
 /** Типы движений наличных ТП (common §7.13). */
 export type CashMovementType = 'payment_in' | 'refund_out' | 'deposit' | 'correction';
 
+/**
+ * Типы движений кассы компании (A30, Wave 14). Значения — snake_case, ровно пять;
+ * это же значение уходит в query-фильтр `?type=` (под `@IsEnum` — кривое даёт 422).
+ *
+ * ⚠ `refundOut` в camelCase существует ТОЛЬКО как ключ объекта `byType` в ответе сверки
+ * (ключи ответов — camelCase, значения enum — snake_case). В query нужен `refund_out`.
+ */
+export type CashDeskMovementType =
+  | 'collection'
+  | 'income'
+  | 'expense'
+  | 'refund_out'
+  | 'correction';
+
 /** Типы движений дебиторки (common §7.13). */
 export type ReceivableMovement = 'sale' | 'delivered_order' | 'return' | 'payment' | 'correction';
 

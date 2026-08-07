@@ -19,6 +19,7 @@ import { receivablesRoutes } from '@/features/receivables/routes';
 import { warehousesRoutes } from '@/features/warehouses/routes';
 import { inventoryRoutes } from '@/features/inventory/routes';
 import { cashRoutes } from '@/features/cash/routes';
+import { cashDeskRoutes } from '@/features/cash-desk/routes';
 import { controlRoutes } from '@/features/control/routes';
 import { checklistsRoutes } from '@/features/checklists/routes';
 import { settingsRoutes } from '@/features/settings/routes';
@@ -64,6 +65,7 @@ const featureRoutes: RouteObject[] = [
   ...warehousesRoutes,
   ...inventoryRoutes,
   ...cashRoutes,
+  ...cashDeskRoutes,
   ...controlRoutes,
   ...checklistsRoutes,
   ...settingsRoutes,

@@ -10,6 +10,7 @@ import { shiftsHandlers } from './shifts';
 import { employeesHandlers } from './employees';
 import { syncHandlers } from './sync';
 import { auditHandlers } from './audit';
+import { cashDeskHandlers } from './cashDesk';
 
 /**
  * Сводный реестр MSW-хендлеров. Каждый домен владеет своим файлом — фич-сессии
@@ -32,6 +33,7 @@ export const handlers: RequestHandler[] = [
   ...employeesHandlers,
   ...syncHandlers,
   ...auditHandlers,
+  ...cashDeskHandlers,
 ];
 
 /**
@@ -43,4 +45,7 @@ export const handlers: RequestHandler[] = [
 export const browserHandlers: RequestHandler[] = [
   ...syncHandlers, // GET /sync/monitor, /sync/errors, POST /sync/errors/:id/close — admin-монитора нет
   ...auditHandlers, // GET /audit — отложен в Wave 5
+  // A30 «Касса компании» (Wave 14): бэкенд написан, но dev-стенд :3100 ещё не переразвёрнут.
+  // ⚠ ПОСЛЕ ПРОМОУТА БЭКА эту строку убрать — раздел уйдёт на живой бэк без других правок.
+  ...cashDeskHandlers,
 ];

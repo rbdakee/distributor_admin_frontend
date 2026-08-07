@@ -111,6 +111,16 @@ export const cashByRep = (repId: string) => `/cash/${repId}`;
 export const cashDeposit = (repId: string) => `/cash/${repId}/deposit`;
 export const cashCorrect = (repId: string) => `/cash/${repId}/correct`;
 
+/* ─────────────────────────── Касса компании (A30, Wave 14) ───────────────────────────
+ * ⚠ НЕ путать с A23 выше: `/cash` — деньги У КОНКРЕТНОГО ТП, `/cash-desk` — деньги
+ * КОМПАНИИ, одна касса на тенант (без `:repId` в пути). Раздел admin-only.
+ */
+export const CASH_DESK = '/cash-desk';
+export const CASH_DESK_MOVEMENTS = '/cash-desk/movements';
+export const CASH_DESK_INCOME = '/cash-desk/income';
+export const CASH_DESK_EXPENSE = '/cash-desk/expense';
+export const CASH_DESK_CORRECT = '/cash-desk/correct';
+
 /* ─────────────────────────── Справочники (A26) ─────────────────────────── */
 export const PRODUCTS = '/products';
 export const productById = (id: string) => `/products/${id}`;

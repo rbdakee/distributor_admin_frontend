@@ -47,11 +47,29 @@ export interface DashboardCashAtReps {
   reconMismatches: number;
 }
 
-/** Товар у ТП: стоимость, «к возврату», расхождения сверки. */
+/**
+ * Товар у ТП: стоимость, «к возврату», расхождения сверки.
+ *
+ * ⚠ `totalMinor` (в машине) и `toReturnMinor` (к возврату) — РАЗНЫЕ категории, суммировать
+ * нельзя. С Wave 14 `toReturnMinor` перестал быть нулевым, а `reconMismatches` считает
+ * расхождение по любому из двух счётчиков — как `hasMismatch` карточки A22.
+ */
 export interface DashboardVanGoods {
   totalMinor: string;
   toReturnMinor: string;
   reconMismatches: number;
+}
+
+/**
+ * Касса компании (A30, Wave 14). Реальные значения только у `admin`; supervisor и warehouse
+ * получают поле ОБНУЛЁННЫМ (`'0'`/`false`), а не отсутствующим — конвенция дашборда.
+ * Поэтому виджет показываем только админу: «0 ₸» у остальных читался бы как «касса пуста».
+ *
+ * Опционально: до промоута бэка Wave 14 поля в ответе ещё нет.
+ */
+export interface DashboardCashDesk {
+  balanceMinor: string;
+  reconMismatch: boolean;
 }
 
 /** Лидер дня по продажам. */
@@ -75,6 +93,8 @@ export interface DashboardDto {
   receivables: DashboardReceivables;
   cashAtReps: DashboardCashAtReps;
   vanGoods: DashboardVanGoods;
+  /** Касса компании (Wave 14) — отсутствует до промоута бэка, поэтому опциональна. */
+  cashDesk?: DashboardCashDesk;
   /** Лидер дня — null если данных нет (Wave 5). */
   leaderOfDay: DashboardLeader | null;
   /** Число не прошедших обучение — null если заглушка Wave 5. */
