@@ -338,6 +338,13 @@ export function CashRefundsPage() {
                 ))}
               </SelectContent>
             </Select>
+            {/* Wave 14: наличный возврат — это выдача ИЗ КАССЫ КОМПАНИИ (движение refund_out),
+                перевод идёт мимо неё. Разница неочевидна из названий способов. */}
+            <p className="text-sm text-muted-foreground">
+              {method === 'cash'
+                ? 'Наличными — деньги выдаются из кассы компании, её баланс уменьшится.'
+                : 'Переводом — касса компании не затрагивается.'}
+            </p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="rf-reason">

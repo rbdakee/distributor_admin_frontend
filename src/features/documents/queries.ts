@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+// Кросс-фичевый импорт ключей: исполнение наличного возврата двигает кассу компании (A30).
+import { cashDeskKeys } from '@/features/cash-desk/queries';
 import {
   documentsApi,
   type DocumentDetail,
@@ -148,12 +150,23 @@ export function useTakeRefund() {
   });
 }
 
-/** A16 — выполнить возврат (method + reason). */
+/**
+ * A16 — выполнить возврат (method + reason).
+ *
+ * ⚠ С Wave 14 исполнение НАЛИЧНОГО возврата уменьшает кассу компании (движение `refund_out`),
+ * поэтому инвалидируем и A30: иначе при `staleTime` 30s возврат на экран кассы показал бы
+ * старый баланс и ленту без нового движения. Возврат «переводом» кассу не трогает —
+ * лишняя инвалидация там безвредна.
+ */
 export function useFulfillRefund() {
+  const qc = useQueryClient();
   const invalidate = useInvalidateCashRefunds();
   return useMutation<CashRefundListItem, unknown, { id: string; dto: FulfillDto }>({
     mutationFn: ({ id, dto }) => cashRefundsApi.fulfill(id, dto),
-    onSuccess: () => invalidate(),
+    onSuccess: () => {
+      invalidate();
+      void qc.invalidateQueries({ queryKey: cashDeskKeys.all });
+    },
   });
 }
 
