@@ -8,12 +8,7 @@ import {
   type DocumentsListParams,
   type CorrectDto,
 } from '@/api/documents.api';
-import {
-  ordersApi,
-  type ShipDto,
-  type AssignRepDto,
-  type RejectDto as OrderRejectDto,
-} from '@/api/orders.api';
+import { ordersApi, type RejectDto as OrderRejectDto } from '@/api/orders.api';
 import {
   cashRefundsApi,
   type CashRefundListItem,
@@ -87,34 +82,10 @@ export function useResendDocument() {
   });
 }
 
-/* ─────────────────────────── Обработка заказа (A15) ─────────────────────────── */
-
-/** A15 — отгрузка заказа. */
-export function useShipOrder() {
-  const invalidate = useInvalidateDocument();
-  return useMutation<DocumentDetail, unknown, { id: string; dto: ShipDto }>({
-    mutationFn: ({ id, dto }) => ordersApi.ship(id, dto),
-    onSuccess: (_d, { id }) => invalidate(id),
-  });
-}
-
-/** A15 — назначить ТП. */
-export function useAssignRep() {
-  const invalidate = useInvalidateDocument();
-  return useMutation<DocumentDetail, unknown, { id: string; dto: AssignRepDto }>({
-    mutationFn: ({ id, dto }) => ordersApi.assignRep(id, dto),
-    onSuccess: (_d, { id }) => invalidate(id),
-  });
-}
-
-/** A15 — снять назначенного ТП. */
-export function useUnassignRep() {
-  const invalidate = useInvalidateDocument();
-  return useMutation<DocumentDetail, unknown, { id: string }>({
-    mutationFn: ({ id }) => ordersApi.unassignRep(id),
-    onSuccess: (_d, { id }) => invalidate(id),
-  });
-}
+/* ─────────────────────────── Обработка заказа (A15) ───────────────────────────
+ * Заказ всегда возит ТП: отгрузки складом и назначения ТП больше нет, у офиса
+ * остаётся отклонение (решение владельца 2026-08-08).
+ */
 
 /** A15 — отклонить заказ (reason). */
 export function useRejectOrder() {

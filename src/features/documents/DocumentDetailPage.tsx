@@ -9,9 +9,10 @@ import {
   Image as ImageIcon,
   PenLine,
   Pencil,
-  PackageCheck,
   RefreshCw,
   ShoppingCart,
+  Truck,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,7 @@ import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, isAdmin, isWarehouse } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import { useDocument, useResendDocument } from './queries';
-import { ProcessOrderDialog } from './ProcessOrderDialog';
+import { RejectOrderDialog } from './RejectOrderDialog';
 import { DocumentCorrectDialog } from './DocumentCorrectDialog';
 
 /** Карточка-секция карточки документа. */
@@ -61,7 +62,7 @@ export function DocumentDetailPage() {
   const resend = useResendDocument();
 
   const [correcting, setCorrecting] = useState(false);
-  const [processing, setProcessing] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
 
   if (isLoading) return <TableSkeleton rows={6} cols={2} />;
 
@@ -86,9 +87,10 @@ export function DocumentDetailPage() {
 
   const doc: DocumentDetail = data;
   const isOrder = doc.docType === 'order';
-  // Обработка заказа (отгрузка) — только admin/warehouse; иначе бэкенд вернёт 403.
-  const canProcessOrder =
-    isOrder && doc.orderStatus === 'new' && (isAdmin(role) || isWarehouse(role));
+  // Заказ ждёт выгрузки ТП — офис его не отгружает (решение владельца 2026-08-08).
+  const awaitsRepDelivery = isOrder && doc.orderStatus === 'new';
+  // Отклонение — единственное действие офиса по заказу; по контракту §6 только admin.
+  const canRejectOrder = awaitsRepDelivery && isAdmin(role);
   const canCorrect = isAdmin(role);
   const canResend =
     (isAdmin(role) || isWarehouse(role)) &&
@@ -122,13 +124,24 @@ export function DocumentDetailPage() {
         {doc.salesRep.fullName} · {formatDateTime(doc.createdAt)}
       </p>
 
+      {/* Заказ исполняет ТП: объясняем отсутствие кнопки «отгрузить» явно. */}
+      {awaitsRepDelivery && (
+        <div className="flex items-start gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+          <Truck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>
+            Заказ ждёт выгрузки ТП из машины — склад клиенту не отгружает. Останется «новым», пока
+            ТП не выгрузит товар на точке (возможно частями).
+          </span>
+        </div>
+      )}
+
       {/* Действия */}
-      {(canProcessOrder || canCorrect || canResend) && (
+      {(canRejectOrder || canCorrect || canResend) && (
         <div className="flex flex-wrap gap-2">
-          {canProcessOrder && (
-            <Button size="sm" onClick={() => setProcessing(true)}>
-              <PackageCheck />
-              Обработать заказ
+          {canRejectOrder && (
+            <Button variant="destructive" size="sm" onClick={() => setRejecting(true)}>
+              <XCircle />
+              Отклонить заказ
             </Button>
           )}
           {canResend && (
@@ -206,6 +219,8 @@ export function DocumentDetailPage() {
               <dt className="text-muted-foreground">Срок оплаты</dt>
               <dd className="font-medium">{doc.dueDate ? doc.dueDate : '—'}</dd>
             </div>
+            {/* Легаси: назначение ТП офисом отменено — поле остаётся read-only для
+                старых заказов, пока бэкенд его отдаёт. */}
             {doc.assignedRep && (
               <div className="flex items-center justify-between gap-4">
                 <dt className="text-muted-foreground">Назначенный ТП</dt>
@@ -279,8 +294,8 @@ export function DocumentDetailPage() {
         doc={doc}
       />
 
-      {isOrder && (
-        <ProcessOrderDialog open={processing} onOpenChange={setProcessing} doc={doc} />
+      {canRejectOrder && (
+        <RejectOrderDialog open={rejecting} onOpenChange={setRejecting} doc={doc} />
       )}
     </div>
   );

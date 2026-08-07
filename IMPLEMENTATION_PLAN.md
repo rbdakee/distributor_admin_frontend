@@ -59,7 +59,7 @@
 | Визиты и карта | A3 Лента визитов · A4 Карточка визита · A5 Фото-лента · A6 Карта точек | контроль поля, фото, гео |
 | Точки и маршруты | A7 Список точек · A8 Карточка точки · A9 Создание/редакт. · A10 Маршруты | жизненный цикл точки, блокировки, лимит, drag-маршрут |
 | Сотрудники | A11 Список · A12 Карточка · A28 Пользователи и роли | статистика, обучение, управление аккаунтами/закреплениями |
-| Документы | A13 Список · A14 Карточка · A15 Диалог обработки заказа · A16 Денежные возвраты | обработка заказа (ship/assign/reject), корректировки, очередь возвратов |
+| Документы | A13 Список · A14 Карточка · A15 Диалог отклонения заказа · A16 Денежные возвраты | отклонение заказа, корректировки, очередь возвратов |
 | Дебиторка | A17 Сводка · A18 Должники · A19 Дебиторка точки · A20 Лимиты | сверка долга, корректировка, aging, блокировки |
 | Товар/склад/наличные | A21 Склады и остатки · A22 Товар у ТП · A23 Наличные у ТП | сверки, выдача/приёмка/инкассация, корректировки |
 | Контроль | A24 Монитор синхронизации · A25 Журнал аудита | очередь sync, ошибки, аудит |
@@ -75,7 +75,7 @@ A3–A6/A22/A23). Роли «руководитель» нет (убрана) �
 | --- | --- | --- |
 | **admin** (2) | всё в компании (суперсет) + сводная аналитика/дебиторка/статистика/выгрузки | все разделы |
 | **supervisor** (3) | только закреплённые ТП и их данные | Обзор, Визиты/Фото/Карта, Точки/Маршруты, Сотрудники (свои ТП), Документы (свои), Дебиторка (свои), Товар у ТП (свои) |
-| **warehouse** (4) | только закреплённые адреса складов | Обзор, Склады/Остатки, Заказы к отгрузке, Монитор sync |
+| **warehouse** (4) | только закреплённые адреса складов | Обзор, Склады/Остатки, Товар у ТП, Монитор sync |
 
 Нарушение скоупа → `403 SCOPE_FORBIDDEN`; чужой тенант → `404` (скрываем существование). Меню и кнопки
 действий рендерятся по роли; данные дополнительно фильтрует бэкенд.
@@ -100,7 +100,7 @@ A3–A6/A22/A23). Роли «руководитель» нет (убрана) �
 - **Полевые данные** (зависят от mobile `sync/batch` — **Wave 3**): A2 Дашборд (агрегат), A3–A6
   Визиты/Фото/Карта/Смены, A13–A14 Документы (список/карточка), A24 Монитор синхронизации,
   A11/A12 статистика и обучение, A25 Аудит полевых событий.
-- **Обработка заказа** A15: `orders/:id/ship|assign-rep|reject` — тип `shipment` заведён, провязка **Wave 3**.
+- **Обработка заказа** A15: `orders/:id/reject` — единственное действие офиса (заказ возит ТП, 2026-08-08).
 - **Денежные возвраты** A16: `cash-refund-requests/*` — **Wave 3**.
 - **Дебиторка-сводка/aging** A17/A18/A20: `receivables/summary|debtors`, `limits` — **Wave 4**.
 - **Запросы выдачи** A21: `warehouses/:id/issue-requests` — **Wave 3**.
@@ -177,7 +177,7 @@ admin_front/
    │  ├─ points/      (PointsPage A7, PointDetail A8, PointForm A9, RoutesPage A10, *Dialogs)
    │  ├─ employees/   (EmployeesPage A11, EmployeeDetail A12, training section)
    │  ├─ users/       (UsersPage A28, CreateUserDialog, AssignmentsDialog, ResetPwd, Confirm)
-   │  ├─ documents/   (DocumentsPage A13, DocumentDetail A14, ProcessOrderDialog A15, CashRefundsPage A16)
+   │  ├─ documents/   (DocumentsPage A13, DocumentDetail A14, RejectOrderDialog A15, CashRefundsPage A16)
    │  ├─ receivables/ (SummaryPage A17, DebtorsPage A18, PointReceivablesPage A19, LimitsPage A20, AdjustDialog)
    │  ├─ warehouses/  (WarehousesPage A21, WarehouseDetail, IssueDialog, ReceiptDialog, CorrectDialog)
    │  ├─ inventory/   (VanInventoryPage A22, VanInventoryDetail, Load/Handover/Correct)
@@ -325,7 +325,7 @@ refresh (флаг+промис). Refresh упал → `logout()` → `/login`.
 /routes                         A10
 /employees  /employees/:id      A11 A12
 /users                          A28 (admin)
-/documents  /documents/:id      A13 A14 (+ ProcessOrderDialog A15 внутри A14/A21)
+/documents  /documents/:id      A13 A14 (+ RejectOrderDialog A15 внутри A14)
 /cash-refund-requests           A16 (admin)
 /receivables  /receivables/debtors  /receivables/points/:id  /limits   A17 A18 A19 A20
 /warehouses  /warehouses/:id    A21
@@ -391,9 +391,9 @@ HSL CSS-переменные в `index.css`, маппинг в `tailwind.config.
 ```
 admin:       Обзор · Документы · Дебиторка · Склад · ☰ Ещё
 supervisor:  Обзор · Визиты · Точки · Сотрудники · ☰ Ещё
-warehouse:   Обзор · Остатки · К отгрузке · Товар у ТП · ☰ Ещё
+warehouse:   Обзор · Остатки · Товар у ТП · Монитор · ☰ Ещё
 ```
-«Активная» вкладка подсвечивается `primary`. Бейджи-счётчики на вкладках (заказы к отгрузке, ошибки sync) —
+«Активная» вкладка подсвечивается `primary`. Бейджи-счётчики на вкладках (ошибки sync) —
 из дашборд-агрегата.
 
 ### 8.5. Таблицы → карточки (паттерн под телефон) и деталь
@@ -434,7 +434,7 @@ warehouse:   Обзор · Остатки · К отгрузке · Товар �
   приостановлена/закрыта». Центрированная карточка, адаптив до телефона. + `/reset-password` (hash из письма).
 - **A2 Дашборд дня** 🟡 — `GET /admin/dashboard?date=`. Сетка виджет-карточек (1 кол. mobile → 2–4 desktop):
   визиты план/факт, % фото, ср.длительность, активные ТП; продажи/возвраты (₸+шт); собрано наличных; sync
-  очередь/ошибки (акцент при ошибках); **заказы к отгрузке**; дебиторка/просрочка/должники + **aging** (recharts-бар);
+  очередь/ошибки (акцент при ошибках); **заказы, ждущие выгрузки ТП**; дебиторка/просрочка/должники + **aging** (recharts-бар);
   наличные у ТП к сдаче; товар у ТП и «к возврату»; расхождения сверки; лидер дня; не прошедшие обучение.
   Каждый виджет → клик в раздел/объект. Состояния: нет данных за день, есть ошибки sync (акцент), оффлайн.
 
@@ -483,15 +483,13 @@ warehouse:   Обзор · Остатки · К отгрузке · Товар �
 
 ### Документы и заказы
 - **A13 Список документов** 🟡 — `GET /admin/documents?docType=…` (вкладки: продажи/заказы/выгрузки/возвраты/
-  оплаты/выдачи наличных/денежные возвраты). Фильтры `salesRepId/pointId/dateFrom-To/status/assigneeType/
-  warehouseId`. Таблица→карточки; двойной статус (sync технический + бизнес). Строка→A14. `Excel/PDF` (заглушка).
+  оплаты/выдачи наличных/денежные возвраты). Фильтры `salesRepId/pointId/dateFrom-To/status`. Таблица→карточки; двойной статус (sync технический + бизнес). Строка→A14. `Excel/PDF` (заглушка).
 - **A14 Карточка документа** 🟡 — `GET /admin/documents/:id`: позиции/суммы, способ оплаты, подпись/«без подписи»
-  (presigned), фото, история статусов. Действия по типу: заказ→`Отгрузить`/`Назначить ТП`/`Отклонить` (→A15);
+  (presigned), фото, история статусов. Действия по типу: заказ→`Отклонить` (→A15), плашка «ждёт выгрузки ТП»;
   всем→`Скорректировать` (reason), `Повторить отправку` (`resend`).
-- **A15 Диалог обработки заказа** 🟡 — `POST /admin/orders/:id/ship|assign-rep|unassign-rep|reject`
-  (`ResponsiveDialog`). Отгрузка складом: warehouse, срок оплаты, позиции (частичная допустима), пояснение
-  эффекта (долг точки +, склад −); проверка `INSUFFICIENT_WAREHOUSE_STOCK`→частичная/reject.
-  Назначить ТП: ТП+позиции. Отклонить: reason обязателен. Защита: `409 ORDER_ALREADY_SHIPPED`/`422 ORDER_NOT_NEW`.
+- **A15 Диалог отклонения заказа** 🟢 — `POST /admin/orders/:id/reject` (`ResponsiveDialog`): reason
+  обязателен, показываются позиции и итог. Отгрузка складом и назначение ТП сняты (решение владельца
+  2026-08-08, `handoffs/ADMIN-WEB-brief-01`). Защита: `409 ORDER_ALREADY_SHIPPED`/`422 ORDER_NOT_NEW`.
 - **A16 Денежные возвраты** 🟡 (admin) — `GET /admin/cash-refund-requests`, `:id/take|fulfill|reject`.
   Очередь (сумма/точка/основание/статус). `take`→in_progress, `fulfill`(method+reason)→done, `reject`(reason).
 
@@ -510,7 +508,7 @@ warehouse:   Обзор · Остатки · К отгрузке · Товар �
 - **A21 Склады и остатки** 🟢 — `GET /admin/warehouses` (+`?archived`), `:id`, `:id/stock` (сверка
   `receipt−issue_to_rep−shipment=stock`), `:id/movements`. `POST /warehouses`, `PATCH` (правка/архив),
   `:id/issue` (СЦЕПКА: склад− + ТП load+), `:id/receipt`, `:id/correct` (reason, опасное).
-  Очередь заказов к отгрузке (`documents?docType=order&warehouseId=…`)→`Отгрузить` (A15). `issue-requests` 🟡.
+  `:id/correct-transfer` (сцепка склад↔ТП, D54). Очереди заказов к отгрузке НЕТ. `issue-requests` 🟡.
   Состояния: низкие остатки, расхождение сверки (акцент). Диалоги выдачи/приёмки/корректировки (Qty-инпуты).
 - **A22 Товар у ТП** 🟢 — `GET /admin/van-inventory`, `:repId` (сверка `load−sale−delivery+return−handover=
   on_hand`). `:repId/load`, `:repId/handover`, `:repId/correct` (reason). Расхождение сверки — акцент.
@@ -610,8 +608,7 @@ TanStack Query: `isPending`→Skeleton, `isError`→`ErrorState`(Повтори�
   reset-pwd, deactivate/activate, assignments). **Веха:** полный цикл справочников и аккаунтов против стенда.
 - [ ] **Ф4 — Точки + Маршруты 🟢 (2 дн).** **A7/A8/A9** (CRUD, жизненный цикл, block/unblock/limit, MapPicker),
   **A10** (@dnd-kit маршрут, copy). **Веха:** управление точками и маршрутами, drag на телефоне.
-- [ ] **Ф5 — Склад/Товар/Наличные 🟢 (2 дн).** **A21** (склады, stock-сверка, issue/receipt/correct, очередь к
-  отгрузке), **A22** (van-inventory сверка, load/handover/correct), **A23** (cash, deposit/correct). **Веха:**
+- [ ] **Ф5 — Склад/Товар/Наличные 🟢 (2 дн).** **A21** (склады, stock-сверка, issue/receipt/correct), **A22** (van-inventory сверка, load/handover/correct), **A23** (cash, deposit/correct). **Веха:**
   учётные сверки и движения с корректировками (reason+аудит).
 - [ ] **Ф6 — Дебиторка точки + Настройки + Чек-листы 🟢 (2 дн).** **A19** (recon+adjust+автоблок), **A29**
   (settings, source-бейджи, policy readOnly, ₸↔minor), **A27** (конструктор+версии, dnd-reorder). **Веха:**
@@ -670,7 +667,7 @@ TanStack Query: `isPending`→Skeleton, `isError`→`ErrorState`(Повтори�
 | A28 | Пользователи | GET·POST `/users` · PATCH `/users/:id` · POST `…/reset-password`·`/deactivate`·`/activate` · PUT `…/assignments` | 🟢 |
 | A13 | Документы | GET `/documents?docType=…` | 🟡 |
 | A14 | Карточка документа | GET `/documents/:id` · POST `…/correct`·`/resend` | 🟡 |
-| A15 | Обработка заказа | POST `/orders/:id/ship`·`/assign-rep`·`/unassign-rep`·`/reject` | 🟡 |
+| A15 | Отклонение заказа | POST `/orders/:id/reject` | 🟢 |
 | A16 | Денежные возвраты | GET `/cash-refund-requests` · POST `…/take`·`/fulfill`·`/reject` | 🟡 |
 | A17 | Сводка дебиторки | GET `/receivables/summary` | 🔵 |
 | A18 | Должники | GET `/receivables/debtors` | 🔵 |

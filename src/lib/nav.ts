@@ -88,7 +88,9 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Документы',
     items: [
-      { path: '/documents', label: 'Документы', icon: FileText, roles: ['admin', 'supervisor'] },
+      // Пункт назван иначе, чем группа: у supervisor'а группа схлопывается в один пункт
+      // (возвраты admin-only), и одноимённые «Документы → Документы» читались как ошибка.
+      { path: '/documents', label: 'Лента документов', icon: FileText, roles: ['admin', 'supervisor'] },
       {
         path: '/cash-refund-requests',
         label: 'Денежные возвраты',

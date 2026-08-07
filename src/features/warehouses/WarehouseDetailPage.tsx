@@ -12,7 +12,6 @@ import {
   Pencil,
   Send,
   SlidersHorizontal,
-  Truck,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -213,12 +212,6 @@ export function WarehouseDetailPage() {
               </div>
             );
           })}
-        </div>
-
-        {/* Очередь заказов к отгрузке — Wave 3, не построено. */}
-        <div className="flex items-center gap-2 rounded-lg border border-dashed bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          <Truck className="size-4 shrink-0" aria-hidden="true" />
-          Очередь заказов к отгрузке появится позже (Wave 3).
         </div>
       </div>
     );

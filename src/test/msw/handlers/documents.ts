@@ -2,7 +2,6 @@ import { http, HttpResponse, delay, type RequestHandler } from 'msw';
 import {
   allCashRefunds,
   allDocuments,
-  assignRep,
   correctDocument,
   findCashRefund,
   findDocument,
@@ -10,11 +9,9 @@ import {
   rejectOrder,
   rejectRefund,
   resendDocument,
-  shipOrder,
   takeRefund,
   toDetail,
   toListItem,
-  unassignRep,
   type OrderActionError,
 } from '../data/documentsFixtures';
 import { paginate } from '../data/paginate';
@@ -41,7 +38,6 @@ function orderErrorResponse(error: OrderActionError) {
   const messages: Record<OrderActionError, string> = {
     ORDER_ALREADY_SHIPPED: 'Заказ уже отгружен',
     ORDER_NOT_NEW: 'Заказ больше не в статусе «новый»',
-    INSUFFICIENT_WAREHOUSE_STOCK: 'Недостаточно товара на складе — допустима частичная отгрузка',
   };
   return HttpResponse.json({ status, code: error, message: messages[error] }, { status });
 }
@@ -61,7 +57,6 @@ export const documentsHandlers: RequestHandler[] = [
     const salesRepId = url.searchParams.get('salesRepId');
     const pointId = url.searchParams.get('pointId');
     const status = url.searchParams.get('status');
-    const assigneeType = url.searchParams.get('assigneeType');
     const dateFrom = url.searchParams.get('dateFrom');
     const dateTo = url.searchParams.get('dateTo');
 
@@ -70,8 +65,6 @@ export const documentsHandlers: RequestHandler[] = [
     if (salesRepId) rows = rows.filter((d) => d.salesRepId === salesRepId);
     if (pointId) rows = rows.filter((d) => d.pointId === pointId);
     if (status) rows = rows.filter((d) => d.syncStatus === status || d.orderStatus === status);
-    if (assigneeType === 'sales_rep') rows = rows.filter((d) => Boolean(d.assignedRepId));
-    if (assigneeType === 'warehouse') rows = rows.filter((d) => d.docType === 'order' && !d.assignedRepId);
     if (dateFrom) rows = rows.filter((d) => d.createdAt.slice(0, 10) >= dateFrom);
     if (dateTo) rows = rows.filter((d) => d.createdAt.slice(0, 10) <= dateTo);
 
@@ -101,48 +94,10 @@ export const documentsHandlers: RequestHandler[] = [
     return HttpResponse.json(resendDocument(String(params.id)));
   }),
 
-  /* ─────────────────────────── Обработка заказа (A15) ─────────────────────────── */
-
-  // POST /orders/:id/ship — отгрузка (частичная допустима).
-  http.post(`${A}/orders/:id/ship`, async ({ params, request }) => {
-    const d = findDocument(String(params.id));
-    if (!d) return notFound('ORDER_NOT_FOUND', 'Заказ не найден');
-    const body = (await request.json().catch(() => ({}))) as {
-      items?: Array<{ productId: string; qty: string }>;
-    };
-    const shipItems =
-      body.items && body.items.length > 0
-        ? body.items
-        : d.items.map((it) => ({ productId: it.productId, qty: it.qty }));
-    const res = shipOrder(String(params.id), shipItems);
-    if (res.error) return orderErrorResponse(res.error);
-    return HttpResponse.json(res.detail);
-  }),
-
-  // POST /orders/:id/assign-rep — назначить ТП.
-  http.post(`${A}/orders/:id/assign-rep`, async ({ params, request }) => {
-    const d = findDocument(String(params.id));
-    if (!d) return notFound('ORDER_NOT_FOUND', 'Заказ не найден');
-    const body = (await request.json().catch(() => ({}))) as { salesRepId?: string };
-    if (!body.salesRepId) {
-      return HttpResponse.json(
-        { status: 422, code: 'VALIDATION', message: 'Выберите ТП', errors: { salesRepId: 'REQUIRED' } },
-        { status: 422 },
-      );
-    }
-    const res = assignRep(String(params.id), body.salesRepId);
-    if (res.error) return orderErrorResponse(res.error);
-    return HttpResponse.json(res.detail);
-  }),
-
-  // POST /orders/:id/unassign-rep — снять назначение.
-  http.post(`${A}/orders/:id/unassign-rep`, ({ params }) => {
-    const d = findDocument(String(params.id));
-    if (!d) return notFound('ORDER_NOT_FOUND', 'Заказ не найден');
-    const res = unassignRep(String(params.id));
-    if (res.error) return orderErrorResponse(res.error);
-    return HttpResponse.json(res.detail);
-  }),
+  /* ─────────────────────────── Обработка заказа (A15) ───────────────────────────
+   * Только отклонение: заказ всегда исполняет ТП выгрузкой из машины, `ship`/`assign-rep`/
+   * `unassign-rep` сняты вместе с развилкой «склад/ТП» (решение владельца 2026-08-08).
+   */
 
   // POST /orders/:id/reject — отклонить (reason обязателен).
   http.post(`${A}/orders/:id/reject`, async ({ params, request }) => {

@@ -233,7 +233,7 @@ Replace-set по РОЛИ целевого пользователя (атома�
 ### Список и карточка
 | Метод | Путь | Экран | Доступ | Назначение |
 | --- | --- | --- | --- | --- |
-| `GET` | `/admin/documents` | A13 | все (скоуп) | Вкладки по типу: `?docType=sale\|order\|delivery\|return\|payment\|cash_handout\|cash_refund_request`; фильтры `salesRepId`, `pointId`, `dateFrom/To`, `status`, `assigneeType` (`warehouse`/`sales_rep`), `warehouseId` (очередь заказов к отгрузке конкретного склада — A21) |
+| `GET` | `/admin/documents` | A13 | все (скоуп) | Вкладки по типу: `?docType=sale\|order\|delivery\|return\|payment\|cash_handout\|cash_refund_request`; фильтры `salesRepId`, `pointId`, `dateFrom/To`, `status`. Фильтры `assigneeType`/`warehouseId` сняты вместе с очередью заказов склада (2026-08-08) |
 | `GET` | `/admin/documents/:id` | A14 | все (скоуп) | Карточка: позиции, суммы, способ оплаты, подпись/«без подписи», фото, история статусов |
 | `POST` | `/admin/documents/:id/correct` | A14 | admin | Корректировка (reason → движение `correction` + аудит) |
 | `POST` | `/admin/documents/:id/resend` | A14/A24 | admin/warehouse | Повторить отправку проблемного объекта (идемпотентно) |
@@ -252,28 +252,19 @@ Replace-set по РОЛИ целевого пользователя (атома�
 }
 ```
 
-### Обработка заказа на доставку (A15, BP 6) — защита от двойной доставки
+### Обработка заказа на доставку (A15, BP 6) — заказ всегда возит ТП
 | Метод | Путь | Доступ | Назначение |
 | --- | --- | --- | --- |
-| `POST` | `/admin/orders/:id/ship` | admin/warehouse (скоуп склада) | Отгрузка складом: заказ → `shipped` |
-| `POST` | `/admin/orders/:id/assign-rep` | admin/supervisor | Назначить ТП на выгрузку (исполнитель закреплён, заказ остаётся `new` до выгрузки) |
-| `POST` | `/admin/orders/:id/unassign-rep` | admin/supervisor | Снять назначенного ТП (заказ возвращается в «чистый» `new`) |
 | `POST` | `/admin/orders/:id/reject` | admin | Отклонить (нет товара) → `rejected` (reason) |
 
-Назначение/снятие/отгрузка возможны только пока заказ `new`. Повторный `assign-rep` на уже назначенный заказ перекрывает прежнего исполнителя; на исполненный/отклонённый → `409 ORDER_ALREADY_SHIPPED` / `422 ORDER_NOT_NEW`.
+**Заказ исполняет ТП выгрузкой из машины** (`delivery`, mobile §3.12) — решение владельца 2026-08-08,
+`handoffs/ADMIN-WEB-brief-01-delivery-always-by-rep.md` + `BACKEND_REQUEST_022` часть A. Развилки
+«способ доставки» больше нет: пути `POST /admin/orders/:id/ship` (отгрузка складом),
+`assign-rep` и `unassign-rep` (назначение исполнителя офисом) сняты вместе с ней. Офис заказ
+не отгружает и исполнителя не закрепляет — только отклоняет, пока заказ `new`.
 
-**`POST /admin/orders/:id/ship` запрос:**
-```json
-{
-  "warehouseId": "018f...", "paymentTermDays": 14,
-  "items": [ { "productId": "018f...", "qty": "24" } ]    // частичная отгрузка допустима
-}
-```
-Эффект (атомарно): `warehouse_movement` `shipment−`; заказ → `shipped` (частично — остаток позиций остаётся `new`); `receivable` `delivered_order+`. Остаток ТП не меняется (отгрузил склад).
-Ошибки: `409 ORDER_ALREADY_SHIPPED` (кто первым закоммитил — тот исполнил, `SELECT FOR UPDATE`); `422 ORDER_NOT_NEW`; `422 INSUFFICIENT_WAREHOUSE_STOCK` (→ частичная отгрузка или reject).
-
-**`POST /admin/orders/:id/assign-rep`:** `{ "salesRepId": "018f...", "items": [ ... ] }` → у ТП появляется заказ к доставке; недостающий товар он получает у склада (процесс 4) и выгружает (`delivery`).
 **`POST /admin/orders/:id/reject`:** `{ "reason": "Нет товара на складе" }`; без reason → `422 REASON_REQUIRED`.
+На исполненный/отклонённый заказ → `409 ORDER_ALREADY_SHIPPED` / `422 ORDER_NOT_NEW`.
 
 ### Запросы на денежный возврат (A16, BP 9)
 | Метод | Путь | Доступ | Назначение |
@@ -408,8 +399,9 @@ BP 8). Полевые движения дебиторки (`sale`/`delivered_ord
 > `POST /admin/van-inventory/:repId/load` (§8 van) = НЕскладская проводка `onHand+` — перецепка/перенос
 > остатка прошлого дня (BP п.251); склад НЕ трогает. Выдачу со склада оформляют через `issue`, а не
 > через van `load`.
-> Отгрузка заказа складом (`warehouse_movement shipment−`) — через `POST /admin/orders/:id/ship` (§6,
-> Wave 3), не здесь.
+> Отгрузки заказа складом больше нет (решение владельца 2026-08-08): товар уходит клиенту только
+> через машину ТП — `issue` на складе, затем `delivery` в поле. Тип движения `shipment−` остаётся
+> только в истории старых заказов.
 
 ### Товар у ТП и сверка (A22, BP 4) — реестр Wave 2
 

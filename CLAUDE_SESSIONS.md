@@ -206,7 +206,7 @@ DONE: все экраны секции работают (🟢 — против :
 ```
 - A13 Список документов: вкладки по docType, фильтры; двойной статус (sync+бизнес) → A14.
 - A14 Карточка документа: позиции/суммы, способ оплаты, подпись/«без подписи», фото, история; correct(reason)/resend.
-- A15 Диалог обработки заказа (ResponsiveDialog): ship(warehouse/срок/позиции/частичная)/assign-rep/unassign-rep/reject(reason); 409 ORDER_ALREADY_SHIPPED/422 ORDER_NOT_NEW/INSUFFICIENT_WAREHOUSE_STOCK.
+- A15 Диалог отклонения заказа (ResponsiveDialog): reject(reason) — единственное действие офиса, заказ возит ТП; 409 ORDER_ALREADY_SHIPPED/422 ORDER_NOT_NEW.
 - A16 Денежные возвраты (admin): очередь cash-refund-requests; take/fulfill(method+reason)/reject(reason).
 - A24 Монитор синхронизации: sync/monitor, sync/errors, errors/:id/close(reason), resend.
 - A25 Журнал аудита (admin): фильтры actor/entityType/entityId/date/action; before/after, reason → объект.

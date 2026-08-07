@@ -121,8 +121,6 @@ export interface DocumentsListParams extends ListParams {
   dateFrom?: string;
   dateTo?: string;
   status?: string;
-  assigneeType?: 'warehouse' | 'sales_rep';
-  warehouseId?: string;
 }
 
 /** Тело POST /documents/:id/correct — реестр + знаковая дельта + основание (иначе 422). */

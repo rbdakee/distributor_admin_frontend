@@ -47,7 +47,7 @@ function DebtorStatusBadge({ blocked }: { blocked: boolean }) {
  * (без total).
  *
  * Фильтры: `salesRepId` — живой (экран сейчас admin-only по меню; бэкенд пускает и supervisor'а —
- * для него фильтр стал бы доп. сужением внутри его ТП); `blocked` — см. комментарий у состояния ниже;
+ * для него фильтр стал бы доп. сужением внутри его ТП); `blocked` — живой (R2, ADR D51);
  * `region` на ленте должников не заводим (решение владельца 2026-07-30: регион — свободный
  * текст без справочника, разрез по нему ненадёжен).
  */
@@ -56,11 +56,8 @@ export function DebtorsPage() {
 
   /* ─── Состояние фильтров ─── */
   const [salesRepId, setSalesRepId] = useState<string | undefined>(undefined);
-  // undefined → «Все»; true → только заблокированные.
-  // ВНИМАНИЕ: на момент правки бэкенд `blocked` в /receivables/debtors ещё не принимает —
-  // ключ молча срезается `whitelist: true`, список приходит полный. Фикс у них в работе
-  // (R2 в handoffs/BACKEND_REQUEST_supervisor-limits-and-debtors-blocked.md); параметр шлём
-  // заранее — экран заработает без наших правок, как только выкатят.
+  // undefined → «Все»; true → только заблокированные. Бэкенд `blocked` принимает
+  // (R2 закрыт, ADR D51) — фильтр рабочий.
   const [blocked, setBlocked] = useState<boolean | undefined>(undefined);
   const [page, setPage] = useState(1);
 

@@ -71,9 +71,8 @@ export const documentById = (id: string) => `/documents/${id}`;
 export const documentCorrect = (id: string) => `/documents/${id}/correct`;
 export const documentResend = (id: string) => `/documents/${id}/resend`;
 
-export const orderShip = (id: string) => `/orders/${id}/ship`;
-export const orderAssignRep = (id: string) => `/orders/${id}/assign-rep`;
-export const orderUnassignRep = (id: string) => `/orders/${id}/unassign-rep`;
+// Заказ на доставку исполняет ТП выгрузкой из машины: `ship`/`assign-rep`/`unassign-rep`
+// сняты вместе с развилкой «склад/ТП» (решение владельца 2026-08-08).
 export const orderReject = (id: string) => `/orders/${id}/reject`;
 
 export const CASH_REFUND_REQUESTS = '/cash-refund-requests';

@@ -40,9 +40,7 @@ const products: ProductSeed[] = [
 interface DocItemFixture {
   productId: string;
   qty: string;
-  /** Доступно к отгрузке на складе (только заказы) — для проверки INSUFFICIENT_WAREHOUSE_STOCK. */
-  availableQty?: string;
-  /** Уже отгружено (заполняется при ship). */
+  /** Уже выгружено ТП (частичная выгрузка — заказ остаётся `new`). */
   shippedQty?: string;
 }
 
@@ -75,15 +73,9 @@ function docTotal(items: DocItemFixture[]): string {
   return items.reduce((acc, it) => acc + BigInt(lineSum(it.productId, it.qty)), 0n).toString();
 }
 
-/** Конструирует короткий список позиций по парам (productId, qty[, availableQty]). */
-function items(
-  pairs: Array<[string, string] | [string, string, string]>,
-): DocItemFixture[] {
-  return pairs.map(([productId, qty, availableQty]) => ({
-    productId,
-    qty,
-    ...(availableQty ? { availableQty } : {}),
-  }));
+/** Конструирует короткий список позиций по парам (productId, qty). */
+function items(pairs: Array<[string, string]>): DocItemFixture[] {
+  return pairs.map(([productId, qty]) => ({ productId, qty }));
 }
 
 const seed: DocFixture[] = [
@@ -151,8 +143,8 @@ const seed: DocFixture[] = [
     assignedRepId: null,
     createdAt: '2026-06-09T07:50:00Z',
     items: items([
-      ['prd-01', '48', '60'],
-      ['prd-03', '60', '60'],
+      ['prd-01', '48'],
+      ['prd-03', '60'],
     ]),
     signaturePresent: false,
     photoCount: 0,
@@ -167,7 +159,7 @@ const seed: DocFixture[] = [
     salesRepId: reps[1].id,
     assignedRepId: reps[1].id,
     createdAt: '2026-06-09T08:30:00Z',
-    items: items([['prd-04', '24', '40']]),
+    items: items([['prd-04', '24']]),
     signaturePresent: false,
     photoCount: 0,
     statusHistory: [
@@ -186,8 +178,8 @@ const seed: DocFixture[] = [
     createdAt: '2026-06-08T15:10:00Z',
     dueDate: '2026-06-22',
     items: [
-      { productId: 'prd-02', qty: '30', availableQty: '30', shippedQty: '30' },
-      { productId: 'prd-05', qty: '20', availableQty: '20', shippedQty: '20' },
+      { productId: 'prd-02', qty: '30', shippedQty: '30' },
+      { productId: 'prd-05', qty: '20', shippedQty: '20' },
     ],
     signaturePresent: false,
     photoCount: 0,
@@ -205,7 +197,7 @@ const seed: DocFixture[] = [
     salesRepId: reps[4].id,
     assignedRepId: null,
     createdAt: '2026-06-08T16:20:00Z',
-    items: items([['prd-01', '100', '0']]),
+    items: items([['prd-01', '100']]),
     signaturePresent: false,
     photoCount: 0,
     statusHistory: [
@@ -214,7 +206,7 @@ const seed: DocFixture[] = [
     ],
   },
   {
-    // Заказ с дефицитом склада: запрос полного кол-ва → INSUFFICIENT, частичный (≤ available) → ok.
+    // Крупный заказ: ТП возит его частями — частичная выгрузка оставляет заказ `new`.
     id: 'doc-o05',
     docType: 'order',
     syncStatus: 'synced',
@@ -224,8 +216,8 @@ const seed: DocFixture[] = [
     assignedRepId: null,
     createdAt: '2026-06-09T09:10:00Z',
     items: items([
-      ['prd-03', '80', '50'],
-      ['prd-04', '20', '20'],
+      ['prd-03', '80'],
+      ['prd-04', '20'],
     ]),
     signaturePresent: false,
     photoCount: 0,
@@ -440,7 +432,7 @@ export function resendDocument(id: string): DocumentDetail | undefined {
 
 /* ─────────────────────────── Обработка заказа (A15) ─────────────────────────── */
 
-export type OrderActionError = 'ORDER_ALREADY_SHIPPED' | 'ORDER_NOT_NEW' | 'INSUFFICIENT_WAREHOUSE_STOCK';
+export type OrderActionError = 'ORDER_ALREADY_SHIPPED' | 'ORDER_NOT_NEW';
 
 export interface OrderActionResult {
   detail?: DocumentDetail;
@@ -455,71 +447,11 @@ function ensureNewOrder(d: DocFixture | undefined): OrderActionError | undefined
   return undefined;
 }
 
-/** Отгрузка заказа (частичная допустима). */
-export function shipOrder(
-  id: string,
-  shipItems: Array<{ productId: string; qty: string }>,
-): OrderActionResult {
-  const d = findDocument(id);
-  if (!d) return {};
-  const guard = ensureNewOrder(d);
-  if (guard) return { error: guard };
-
-  // Проверка доступности склада по каждой позиции.
-  for (const si of shipItems) {
-    const it = d.items.find((x) => x.productId === si.productId);
-    const available = it?.availableQty != null ? BigInt(it.availableQty) : BigInt(it?.qty ?? '0');
-    if (BigInt(si.qty || '0') > available) return { error: 'INSUFFICIENT_WAREHOUSE_STOCK' };
-  }
-
-  const newItems = d.items.map((it) => {
-    const si = shipItems.find((x) => x.productId === it.productId);
-    if (!si) return it;
-    return { ...it, shippedQty: si.qty };
-  });
-  // Полностью отгружен, если каждая позиция отгружена в полном объёме.
-  const fullyShipped = newItems.every((it) => BigInt(it.shippedQty ?? '0') >= BigInt(it.qty));
-  const updated: DocFixture = {
-    ...d,
-    items: newItems,
-    orderStatus: fullyShipped ? 'shipped' : 'new',
-    statusHistory: [
-      ...d.statusHistory,
-      { status: fullyShipped ? 'shipped' : 'partially_shipped', at: '2026-06-09T12:10:00Z' },
-    ],
-  };
-  return { detail: toDetail(replaceDoc(updated)) };
-}
-
-/** Назначить ТП на выгрузку (заказ остаётся new). */
-export function assignRep(id: string, salesRepId: string): OrderActionResult {
-  const d = findDocument(id);
-  if (!d) return {};
-  const guard = ensureNewOrder(d);
-  if (guard) return { error: guard };
-  const updated: DocFixture = {
-    ...d,
-    assignedRepId: salesRepId,
-    statusHistory: [...d.statusHistory, { status: 'assigned', at: '2026-06-09T12:12:00Z' }],
-  };
-  return { detail: toDetail(replaceDoc(updated)) };
-}
-
-/** Снять назначенного ТП. */
-export function unassignRep(id: string): OrderActionResult {
-  const d = findDocument(id);
-  if (!d) return {};
-  const guard = ensureNewOrder(d);
-  if (guard) return { error: guard };
-  const updated: DocFixture = {
-    ...d,
-    assignedRepId: null,
-    statusHistory: [...d.statusHistory, { status: 'unassigned', at: '2026-06-09T12:14:00Z' }],
-  };
-  return { detail: toDetail(replaceDoc(updated)) };
-}
-
-/** Отклонить заказ. */
+/**
+ * Отклонить заказ — единственное действие офиса по заказу на доставку.
+ * Отгрузка складом и назначение ТП сняты вместе с развилкой «склад/ТП»
+ * (решение владельца 2026-08-08): заказ исполняет ТП выгрузкой из машины.
+ */
 export function rejectOrder(id: string): OrderActionResult {
   const d = findDocument(id);
   if (!d) return {};

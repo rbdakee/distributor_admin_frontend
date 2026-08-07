@@ -141,9 +141,9 @@ export function DashboardPage() {
               onClick={() => navigate('/sync')}
             />
 
-            {/* Заказы к отгрузке */}
+            {/* Заказы, ждущие выгрузки ТП (склад клиенту не отгружает — решение 2026-08-08). */}
             <WidgetCard
-              title="Заказы к отгрузке"
+              title="Ждут выгрузки ТП"
               icon={PackageCheck}
               value={
                 <span className="inline-flex items-center gap-2">
@@ -156,7 +156,7 @@ export function DashboardPage() {
                 </span>
               }
               hint="новые заказы"
-              onClick={() => navigate('/warehouses')}
+              onClick={() => navigate('/documents?docType=order')}
             />
 
             {/* Дебиторка */}

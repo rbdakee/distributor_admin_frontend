@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileText } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Label } from '@/components/ui/label';
@@ -38,11 +38,19 @@ const SYNC_STATUSES: Array<{ value: string; label: string }> = [
   { value: 'error', label: 'Ошибка' },
 ];
 
+/** Стартовая вкладка: `?docType=` из ссылки (виджет дашборда), иначе продажи. */
+function initialDocType(raw: string | null): DocType {
+  return DOC_TYPE_TABS.find((t) => t.value === raw)?.value ?? 'sale';
+}
+
 /** A13 — Лента документов: вкладки по типу, фильтры, таблица/карточки, пагинация. */
 export function DocumentsPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const [docType, setDocType] = useState<DocType>('sale');
+  const [docType, setDocType] = useState<DocType>(() =>
+    initialDocType(searchParams.get('docType')),
+  );
   const [search, setSearch] = useState('');
   const [salesRepId, setSalesRepId] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<string | undefined>(undefined);
