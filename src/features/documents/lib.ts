@@ -3,7 +3,14 @@ import type { CashRefundMethod } from '@/api/cashRefunds.api';
 
 /* Хелперы раздела «Документы» (A13–A16): вкладки по типу документа и метки. */
 
-/** Вкладки ленты документов (значение `docType` → ru-метка). */
+/**
+ * Вкладки ленты документов (значение `docType` → ru-метка).
+ *
+ * `cash_refund_request` вкладки здесь НЕТ намеренно: запрос возврата не создаёт строку
+ * `field_document` (sync пишет его в отдельную таблицу `cash_refund_request`, а `FieldDocumentType`
+ * такого типа не знает), поэтому лента по этому типу всегда пуста. Возвраты живут в собственном
+ * разделе «Денежные возвраты» (A16, `/cash-refund-requests`) — там же и действия по ним.
+ */
 export const DOC_TYPE_TABS: ReadonlyArray<{ value: DocType; label: string }> = [
   { value: 'sale', label: 'Продажи' },
   { value: 'order', label: 'Заказы' },
@@ -11,7 +18,6 @@ export const DOC_TYPE_TABS: ReadonlyArray<{ value: DocType; label: string }> = [
   { value: 'return', label: 'Возвраты' },
   { value: 'payment', label: 'Оплаты' },
   { value: 'cash_handout', label: 'Выдачи наличных' },
-  { value: 'cash_refund_request', label: 'Денежные возвраты' },
 ];
 
 /** ru-метка вкладки по типу документа. */

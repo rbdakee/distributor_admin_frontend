@@ -307,18 +307,8 @@ const seed: DocFixture[] = [
     photoCount: 0,
     statusHistory: [{ status: 'synced', at: '2026-06-09T11:26:00Z' }],
   },
-  {
-    id: 'doc-cr01',
-    docType: 'cash_refund_request',
-    syncStatus: 'synced',
-    pointId: points[4].id,
-    salesRepId: reps[2].id,
-    createdAt: '2026-06-09T11:30:00Z',
-    items: [],
-    signaturePresent: false,
-    photoCount: 0,
-    statusHistory: [{ status: 'requested', at: '2026-06-09T11:31:00Z' }],
-  },
+  // Строки с docType 'cash_refund_request' здесь быть не должно: бэкенд их в `field_document`
+  // не пишет (запрос возврата — отдельная таблица), и мок с такой строкой врал про ленту.
 ];
 
 /** Фиксированные суммы оплат/выдач (нет позиций) — отдельной картой. */
@@ -326,7 +316,6 @@ const fixedTotals: Record<string, string> = {
   'doc-p01': '2000000',
   'doc-p02': '1500000',
   'doc-h01': '3000000',
-  'doc-cr01': '450000',
 };
 
 /* ─────────────────────────── Мутируемое состояние ─────────────────────────── */
