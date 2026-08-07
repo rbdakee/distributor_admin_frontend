@@ -183,7 +183,6 @@ export function CorrectDialog({ open, onOpenChange, warehouseId }: CorrectDialog
               <QtyInput
                 value={magnitude}
                 onChange={setMagnitude}
-                multipleOf={opt?.multipleOf}
                 disabled={busy}
                 error={touched && !magnitudePositive ? 'Укажите количество' : undefined}
               />

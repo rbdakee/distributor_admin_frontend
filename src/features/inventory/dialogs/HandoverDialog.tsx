@@ -14,7 +14,6 @@ import {
 import { QtyInput } from '@/components/form/QtyInput';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
 import { parseApiError, toastApiError } from '@/lib/errors';
-import { isMultipleOf } from '@/lib/qty';
 import type { VanCounter, VanItemQtyDto } from '@/api/vanInventory.api';
 import { useProductsLookup, useVanHandover } from '../queries';
 import { toProductOptions, isPositiveQty, COUNTER_OPTIONS, counterLabel } from '../lib';
@@ -88,8 +87,6 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
     if (!submitted) return undefined;
     if (!l.productId) return 'Выберите товар';
     if (!isPositiveQty(l.qtyMinor)) return 'Количество больше нуля';
-    const mult = optById[l.productId]?.multipleOf ?? '1';
-    if (!isMultipleOf(l.qtyMinor, mult)) return `Кратно ${mult}`;
     return undefined;
   }
 
@@ -212,13 +209,11 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
               <div className="space-y-1.5">
                 <Label htmlFor={`ho-qty-${l.uid}`}>
                   Количество{opt?.unit ? `, ${opt.unit}` : ''}
-                  {opt && opt.multipleOf !== '1' ? ` (кратно ${opt.multipleOf})` : ''}
                 </Label>
                 <QtyInput
                   id={`ho-qty-${l.uid}`}
                   value={l.qtyMinor}
                   onChange={(qty) => patchLine(l.uid, { qtyMinor: qty })}
-                  multipleOf={opt?.multipleOf}
                   disabled={busy}
                   error={lineError(l)}
                 />

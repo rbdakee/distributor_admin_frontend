@@ -20,12 +20,10 @@ export function hasCoords(w: Pick<Warehouse, 'lat' | 'lng'>): boolean {
   return Number.isFinite(w.lat as number) && Number.isFinite(w.lng as number);
 }
 
-/** Опция селекта товара (id + ярлык + кратность + единица). */
+/** Опция селекта товара (id + ярлык + единица продажи). */
 export interface ProductOption {
   id: string;
   label: string;
-  /** Кратность упаковки строкой (для QtyInput multipleOf). */
-  multipleOf: string;
   unit?: string;
 }
 
@@ -35,7 +33,6 @@ export function toProductOptions(products: Product[] | undefined): ProductOption
   return products.map((p) => ({
     id: p.id,
     label: p.sku ? `${p.name} · ${p.sku}` : p.name,
-    multipleOf: String(p.multiplicityUnits ?? 1),
     unit: p.unit ?? undefined,
   }));
 }

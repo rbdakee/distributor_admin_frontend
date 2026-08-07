@@ -5,6 +5,7 @@ import {
   type UpdateWarehouseDto,
   type Warehouse,
   type WarehouseCorrectDto,
+  type WarehouseCorrectTransferDto,
   type WarehouseIssueDto,
   type WarehouseMovementItem,
   type WarehouseMovementsParams,
@@ -15,6 +16,8 @@ import {
 import { catalogApi, type Product } from '@/api/catalog.api';
 import { usersApi, ROLE_IDS, type User } from '@/api/users.api';
 import type { ListParams, Paginated } from '@/api/types';
+// Кросс-фичевый импорт: сцепленная корректировка двигает и реестр ТП (A22).
+import { vanInventoryKeys } from '@/features/inventory/queries';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
 
@@ -143,5 +146,22 @@ export function useCorrectStock() {
   return useMutation<WarehouseStock, unknown, { id: string; dto: WarehouseCorrectDto }>({
     mutationFn: ({ id, dto }) => warehousesApi.correct(id, dto),
     onSuccess: (_data, { id }) => invalidate(id),
+  });
+}
+
+/**
+ * A21 (Wave 14) — сцепленная корректировка перемещения склад↔ТП.
+ * Одна транзакция правит ДВА реестра, поэтому инвалидируем и склад, и «Товар у ТП»:
+ * иначе карточка ТП покажет старый остаток.
+ */
+export function useCorrectTransfer() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidateWarehouse();
+  return useMutation<WarehouseStock, unknown, { id: string; dto: WarehouseCorrectTransferDto }>({
+    mutationFn: ({ id, dto }) => warehousesApi.correctTransfer(id, dto),
+    onSuccess: (_data, { id }) => {
+      invalidate(id);
+      void qc.invalidateQueries({ queryKey: vanInventoryKeys.all });
+    },
   });
 }

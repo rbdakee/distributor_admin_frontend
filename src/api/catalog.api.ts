@@ -18,8 +18,13 @@ import type { ListParams, Paginated } from './types';
 /* ─────────────────────────── Доменные типы ─────────────────────────── */
 
 /**
- * Товар каталога. Цена — строка minor-единиц (тиыны), кратность — целое число
- * (`multiplicityUnits`, мин. 1). `unit`/`sku` опциональны (nullable у бэкенда).
+ * Товар каталога. Цена — строка minor-единиц (тиыны) ЗА ЕДИНИЦУ ПРОДАЖИ (`unit`).
+ * `unit`/`sku` опциональны (nullable у бэкенда).
+ *
+ * ⚠ Кратности (`multiplicityUnits`) больше НЕТ (Wave 14, ADR D56): колонка удалена
+ * миграцией, учёт всегда работал в целых единицах продажи 1:1. Товар «блок колы» —
+ * это отдельная позиция со своей ценой; дробных количеств не бывает.
+ * Присланное по старой памяти поле бэкенд молча отбрасывает (whitelist).
  */
 export interface Product {
   id: string;
@@ -27,8 +32,6 @@ export interface Product {
   name: string;
   /** Цена в тиынах (minor units), строкой. */
   priceMinor: string;
-  /** Кратность продажи (целое, мин. 1). Бэкенд отдаёт числом. */
-  multiplicityUnits?: number;
   /** Единица измерения (напр. «шт»). */
   unit?: string | null;
   /** Артикул. */
@@ -45,8 +48,6 @@ export interface CreateProductDto {
   name: string;
   /** Цена в тиынах (minor units), строкой. */
   priceMinor: string;
-  /** Кратность продажи (целое, мин. 1). */
-  multiplicityUnits?: number;
   unit?: string;
   sku?: string;
   [k: string]: unknown;
@@ -59,7 +60,6 @@ export interface CreateProductDto {
 export interface UpdateProductDto {
   name?: string;
   priceMinor?: string;
-  multiplicityUnits?: number;
   unit?: string;
   sku?: string;
   archived?: boolean;

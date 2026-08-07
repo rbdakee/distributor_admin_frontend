@@ -7,6 +7,7 @@ import {
   warehouseIssue,
   warehouseReceipt,
   warehouseCorrect,
+  warehouseCorrectTransfer,
 } from './endpoints';
 import type { ListParams, Paginated, WarehouseMovement } from './types';
 
@@ -159,6 +160,28 @@ export interface WarehouseCorrectDto {
   reason: string;
 }
 
+/**
+ * Тело СЦЕПЛЕННОЙ корректировки перемещения склад↔ТП
+ * (`POST /warehouses/:id/correct-transfer`, Wave 14, ADR D54). ОПАСНОЕ.
+ *
+ * Нужна ровно тогда, когда «склад выдал X, а ТП принял Y»: эффект — ОДНА транзакция
+ * на ДВА реестра, `van correction(δ)` + `warehouse correction(−δ)`, с ОДНОЙ причиной
+ * на оба аудит-события. Итог учёта не меняется — поэтому ручка открыта и роли `warehouse`,
+ * тогда как односторонняя правка склада остаётся admin-only.
+ *
+ * ⚠ `deltaMinor` — знаковая дельта СО СТОРОНЫ ТП; складу применяется ЗЕРКАЛЬНАЯ.
+ * ⚠ Работает ТОЛЬКО по `onHand` — поля `counter` здесь нет и не будет: в перемещении
+ * склад↔машина второй счётчик не участвует. Правка «к возврату» — это односторонняя
+ * корректировка реестра ТП (`POST /van-inventory/:repId/correct`).
+ */
+export interface WarehouseCorrectTransferDto {
+  salesRepId: string;
+  productId: string;
+  /** Знаковая дельта со стороны ТП, НЕ ноль (D58). */
+  deltaMinor: string;
+  reason: string;
+}
+
 /** Параметры списка складов: пагинация + фильтр архива. */
 export interface WarehousesListParams extends ListParams {
   /** true → показать архивные склады (дефолт сервера — активные). */
@@ -198,4 +221,13 @@ export const warehousesApi = {
   /** Корректировка (знаковая дельта) → обновлённая сверка. 422 REASON_REQUIRED/INSUFFICIENT. */
   correct: (id: string, dto: WarehouseCorrectDto) =>
     http.post<WarehouseStock>(warehouseCorrect(id), dto).then((r) => r.data),
+  /**
+   * Сцепленная корректировка перемещения склад↔ТП → обновлённая сверка склада.
+   * 404 WAREHOUSE_NOT_FOUND / 404 USER_NOT_FOUND (salesRepId — не ТП этой компании),
+   * 422 REASON_REQUIRED / VALIDATION (не-UUID, битая ИЛИ нулевая дельта),
+   * 422 INSUFFICIENT_VAN_STOCK | INSUFFICIENT_WAREHOUSE_STOCK — вся транзакция
+   * откатывается, односторонних эффектов не бывает.
+   */
+  correctTransfer: (id: string, dto: WarehouseCorrectTransferDto) =>
+    http.post<WarehouseStock>(warehouseCorrectTransfer(id), dto).then((r) => r.data),
 };

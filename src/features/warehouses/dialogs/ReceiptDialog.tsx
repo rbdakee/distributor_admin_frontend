@@ -40,11 +40,6 @@ export function ReceiptDialog({ open, onOpenChange, warehouseId }: ReceiptDialog
   const products = useProductsLookup(open);
 
   const productOptions = useMemo(() => toProductOptions(products.data?.data), [products.data]);
-  const productById = useMemo(
-    () => Object.fromEntries(productOptions.map((p) => [p.id, p])),
-    [productOptions],
-  );
-
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
@@ -109,7 +104,6 @@ export function ReceiptDialog({ open, onOpenChange, warehouseId }: ReceiptDialog
         <div className="space-y-3">
           <Label>Позиции</Label>
           {lines.map((line) => {
-            const opt = productById[line.productId];
             return (
               <div key={line.key} className="space-y-2 rounded-lg border bg-card p-3">
                 <div className="flex items-center gap-2">
@@ -152,7 +146,6 @@ export function ReceiptDialog({ open, onOpenChange, warehouseId }: ReceiptDialog
                 <QtyInput
                   value={line.qty}
                   onChange={(q) => updateLine(line.key, { qty: q })}
-                  multipleOf={opt?.multipleOf}
                   disabled={busy}
                 />
               </div>

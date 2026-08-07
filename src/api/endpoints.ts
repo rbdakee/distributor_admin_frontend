@@ -97,6 +97,8 @@ export const warehouseMovements = (id: string) => `/warehouses/${id}/movements`;
 export const warehouseIssue = (id: string) => `/warehouses/${id}/issue`;
 export const warehouseReceipt = (id: string) => `/warehouses/${id}/receipt`;
 export const warehouseCorrect = (id: string) => `/warehouses/${id}/correct`;
+/** A21 (Wave 14) — СЦЕПЛЕННАЯ корректировка перемещения склад↔ТП: одна транзакция, два реестра. */
+export const warehouseCorrectTransfer = (id: string) => `/warehouses/${id}/correct-transfer`;
 
 /* ─────────────────────────── Товар у ТП (A22) ─────────────────────────── */
 export const VAN_INVENTORY = '/van-inventory';

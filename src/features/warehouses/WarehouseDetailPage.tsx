@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArchiveRestore,
   ArrowLeft,
+  ArrowLeftRight,
   Archive,
   ClipboardList,
   PackagePlus,
@@ -41,6 +42,7 @@ import { WarehouseFormDialog } from './WarehouseFormDialog';
 import { IssueDialog } from './dialogs/IssueDialog';
 import { ReceiptDialog } from './dialogs/ReceiptDialog';
 import { CorrectDialog } from './dialogs/CorrectDialog';
+import { CorrectTransferDialog } from './dialogs/CorrectTransferDialog';
 import { buildProductNameMap, buildUnitMap, hasCoords, movementLabel } from './lib';
 
 const MOVE_LIMIT = 50;
@@ -55,7 +57,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-type DialogKind = 'edit' | 'issue' | 'receipt' | 'correct' | 'archive' | null;
+type DialogKind = 'edit' | 'issue' | 'receipt' | 'correct' | 'correctTransfer' | 'archive' | null;
 
 /** A21 — Карточка склада: реквизиты, координаты, вкладки «Остатки»/«Движения», действия. */
 export function WarehouseDetailPage() {
@@ -64,6 +66,9 @@ export function WarehouseDetailPage() {
   const role = getRole(useAuthStore((s) => s.user));
   const canManage = canDo('warehouse.manage', role); // создание/правка/архив/корректировка — admin
   const canOperate = isAdmin(role) || isWarehouse(role); // выдача/приёмка — admin OR warehouse
+  // Сцепленная корректировка перемещения — admin + warehouse (ADR D54): правка
+  // СБАЛАНСИРОВАННАЯ, итог учёта не меняется. Односторонняя правка остаётся admin-only.
+  const canCorrectTransfer = canDo('warehouse.correctTransfer', role);
 
   const { data, isLoading, isError, error, refetch } = useWarehouse(id);
   const updateMutation = useUpdateWarehouse();
@@ -289,7 +294,7 @@ export function WarehouseDetailPage() {
       </div>
 
       {/* Действия */}
-      {(canManage || canOperate) && (
+      {(canManage || canOperate || canCorrectTransfer) && (
         <div className="flex flex-wrap gap-2">
           {canOperate && (
             <Button variant="outline" size="sm" onClick={() => setDialog('issue')}>
@@ -307,6 +312,12 @@ export function WarehouseDetailPage() {
             <Button variant="outline" size="sm" onClick={() => setDialog('correct')}>
               <SlidersHorizontal />
               Корректировка
+            </Button>
+          )}
+          {canCorrectTransfer && (
+            <Button variant="outline" size="sm" onClick={() => setDialog('correctTransfer')}>
+              <ArrowLeftRight />
+              Корректировка перемещения
             </Button>
           )}
           {canManage && (
@@ -381,6 +392,13 @@ export function WarehouseDetailPage() {
           open={dialog === 'receipt'}
           onOpenChange={(v) => !v && setDialog(null)}
           warehouseId={w.id}
+        />
+      )}
+      {canCorrectTransfer && id && (
+        <CorrectTransferDialog
+          open={dialog === 'correctTransfer'}
+          onOpenChange={(v) => !v && setDialog(null)}
+          warehouseId={id}
         />
       )}
       {canManage && (

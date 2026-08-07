@@ -45,11 +45,6 @@ export function IssueDialog({ open, onOpenChange, warehouseId }: IssueDialogProp
   const products = useProductsLookup(open);
 
   const productOptions = useMemo(() => toProductOptions(products.data?.data), [products.data]);
-  const productById = useMemo(
-    () => Object.fromEntries(productOptions.map((p) => [p.id, p])),
-    [productOptions],
-  );
-
   const [salesRepId, setSalesRepId] = useState('');
   const [lines, setLines] = useState<LineDraft[]>([newLine()]);
   const [touched, setTouched] = useState(false);
@@ -138,7 +133,6 @@ export function IssueDialog({ open, onOpenChange, warehouseId }: IssueDialogProp
         <div className="space-y-3">
           <Label>Позиции</Label>
           {lines.map((line) => {
-            const opt = productById[line.productId];
             return (
               <div key={line.key} className="space-y-2 rounded-lg border bg-card p-3">
                 <div className="flex items-center gap-2">
@@ -181,7 +175,6 @@ export function IssueDialog({ open, onOpenChange, warehouseId }: IssueDialogProp
                 <QtyInput
                   value={line.qty}
                   onChange={(q) => updateLine(line.key, { qty: q })}
-                  multipleOf={opt?.multipleOf}
                   disabled={busy}
                 />
               </div>

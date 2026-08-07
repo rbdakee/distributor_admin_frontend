@@ -1,27 +1,23 @@
 import type { Product } from '@/api/catalog.api';
+import type { VanCounter, VanReconItem } from '@/api/vanInventory.api';
 
-/** Опция селекта товара: id + подпись (имя) + кратность для QtyInput. */
+/** Опция селекта товара: id + подпись (имя) + единица продажи. */
 export interface ProductOption {
   id: string;
   label: string;
-  /** Кратность упаковки строкой (для QtyInput multipleOf). */
-  multipleOf: string;
-  /** Единица измерения (для подсказок), напр. «шт». */
+  /** Единица продажи (для подсказок), напр. «шт». */
   unit?: string;
 }
 
-/** Преобразует список товаров каталога в опции селекта (с кратностью/ед. изм.). */
+/** Преобразует список товаров каталога в опции селекта. */
 export function toProductOptions(products: Product[] | undefined): ProductOption[] {
   if (!products) return [];
   return products.map((p) => ({
     id: p.id,
     label: p.name,
-    multipleOf: p.multiplicityUnits != null ? String(p.multiplicityUnits) : '1',
     unit: p.unit ?? undefined,
   }));
 }
-
-import type { VanCounter, VanReconItem } from '@/api/vanInventory.api';
 
 /** Колонка сверки: ключ позиции + ru-подпись. */
 export interface ReconColumn {

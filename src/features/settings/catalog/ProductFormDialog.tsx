@@ -10,7 +10,6 @@ import { FieldError } from '@/components/ui/field-error';
 import { MoneyInput } from '@/components/form/MoneyInput';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
 import { applyFieldErrors, parseApiError, toastApiError } from '@/lib/errors';
-import { isValidQtyInput, parseQty } from '@/lib/qty';
 import type { CreateProductDto, Product, UpdateProductDto } from '@/api/catalog.api';
 import { useCreateProduct, useUpdateProduct } from './queries';
 
@@ -27,12 +26,6 @@ const productSchema = z.object({
     .min(1, 'Введите цену')
     .refine((v) => v !== '0', 'Введите цену')
     .refine((v) => /^-?\d+$/.test(v), 'Некорректная цена'),
-  multiplicity: z
-    .string()
-    .trim()
-    .min(1, 'Введите кратность')
-    .refine((v) => isValidQtyInput(v), 'Только целое число')
-    .refine((v) => BigInt(parseQty(v)) >= 1n, 'Минимум 1'),
   unit: z.string().trim().optional(),
   sku: z.string().trim().optional(),
 });
@@ -51,8 +44,6 @@ function toFormValues(product?: Product | null): ProductForm {
   return {
     name: product?.name ?? '',
     priceMinor: product?.priceMinor ?? '',
-    multiplicity:
-      product?.multiplicityUnits != null ? String(product.multiplicityUnits) : '1',
     unit: product?.unit ?? '',
     sku: product?.sku ?? '',
   };
@@ -84,13 +75,11 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
   const busy = createMutation.isPending || updateMutation.isPending;
 
   const onSubmit = handleSubmit(async (values) => {
-    const multiplicityUnits = Number(parseQty(values.multiplicity));
     try {
       if (isEdit && product) {
         const dto: UpdateProductDto = {
           name: values.name.trim(),
           priceMinor: values.priceMinor,
-          multiplicityUnits,
           unit: values.unit?.trim() || undefined,
           sku: values.sku?.trim() || undefined,
         };
@@ -100,7 +89,6 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
         const dto: CreateProductDto = {
           name: values.name.trim(),
           priceMinor: values.priceMinor,
-          multiplicityUnits,
           unit: values.unit?.trim() || undefined,
           sku: values.sku?.trim() || undefined,
         };
@@ -172,20 +160,6 @@ export function ProductFormDialog({ open, onOpenChange, product }: ProductFormDi
         </div>
 
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="product-multiplicity">Кратность</Label>
-            <Input
-              id="product-multiplicity"
-              inputMode="numeric"
-              placeholder="1"
-              className="tabular-nums"
-              aria-invalid={Boolean(errors.multiplicity)}
-              disabled={busy}
-              {...register('multiplicity')}
-            />
-            <FieldError message={errors.multiplicity?.message} />
-          </div>
-
           <div className="space-y-1.5">
             <Label htmlFor="product-unit">Ед. изм.</Label>
             <Input

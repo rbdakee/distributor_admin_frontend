@@ -15,7 +15,6 @@ import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { toastApiError } from '@/lib/errors';
 import { formatMinorToTenge } from '@/lib/money';
-import { formatQty } from '@/lib/qty';
 import type { Product } from '@/api/catalog.api';
 import { useProducts, useUpdateProduct } from './queries';
 import { ProductFormDialog } from './ProductFormDialog';
@@ -92,19 +91,6 @@ export function ProductsTab() {
         ),
       },
       {
-        id: 'multiplicity',
-        header: 'Кратность',
-        cell: ({ row }) => {
-          const m = row.original.multiplicityUnits;
-          const unit = row.original.unit ?? undefined;
-          return (
-            <span className="tabular-nums">
-              {formatQty(m != null ? String(m) : '1', { unit })}
-            </span>
-          );
-        },
-      },
-      {
         accessorKey: 'archived',
         header: 'Статус',
         cell: ({ row }) => <StatusBadge archived={row.original.archived} />,
@@ -170,12 +156,7 @@ export function ProductsTab() {
           <span className="tabular-nums text-foreground">
             {formatMinorToTenge(product.priceMinor)}
           </span>
-          <span className="tabular-nums">
-            {formatQty(
-              product.multiplicityUnits != null ? String(product.multiplicityUnits) : '1',
-              { unit: product.unit ?? undefined },
-            )}
-          </span>
+          <span className="text-xs">{product.unit ?? ''}</span>
         </div>
         <div className="flex flex-wrap gap-2 pt-1">
           <Button type="button" variant="outline" size="sm" onClick={() => openEdit(product)}>

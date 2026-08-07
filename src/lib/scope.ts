@@ -83,6 +83,14 @@ const ADMIN_ONLY_ACTIONS: ReadonlySet<string> = new Set([
  */
 const ACTION_ROLES: Readonly<Record<string, readonly WebRole[]>> = {
   'points.limitBlock': ['admin', 'supervisor'],
+  /**
+   * `warehouse.correctTransfer` — сцепленная корректировка перемещения склад↔ТП
+   * (`POST /warehouses/:id/correct-transfer`, Wave 14). Открыто admin + warehouse
+   * решением бэкенда (ADR D54): кладовщик правит СБАЛАНСИРОВАННОЕ перемещение, итог
+   * учёта не меняется. Односторонняя правка склада (`warehouse.manage`) — по-прежнему
+   * только admin, поэтому право нужно отдельным ключом, а не расширением существующего.
+   */
+  'warehouse.correctTransfer': ['admin', 'warehouse'],
 };
 
 /**
