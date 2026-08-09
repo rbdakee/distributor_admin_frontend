@@ -51,7 +51,6 @@ interface DocFixture {
   orderStatus?: OrderStatus;
   pointId: string;
   salesRepId: string;
-  assignedRepId?: string | null;
   createdAt: string;
   dueDate?: string | null;
   paymentMethod?: PaymentMethod | null;
@@ -140,7 +139,6 @@ const seed: DocFixture[] = [
     orderStatus: 'new',
     pointId: points[0].id,
     salesRepId: reps[0].id,
-    assignedRepId: null,
     createdAt: '2026-06-09T07:50:00Z',
     items: items([
       ['prd-01', '48'],
@@ -157,14 +155,12 @@ const seed: DocFixture[] = [
     orderStatus: 'new',
     pointId: points[2].id,
     salesRepId: reps[1].id,
-    assignedRepId: reps[1].id,
     createdAt: '2026-06-09T08:30:00Z',
     items: items([['prd-04', '24']]),
     signaturePresent: false,
     photoCount: 0,
     statusHistory: [
       { status: 'new', at: '2026-06-09T08:30:00Z' },
-      { status: 'assigned', at: '2026-06-09T08:35:00Z' },
     ],
   },
   {
@@ -174,7 +170,6 @@ const seed: DocFixture[] = [
     orderStatus: 'shipped',
     pointId: points[6].id,
     salesRepId: reps[3].id,
-    assignedRepId: null,
     createdAt: '2026-06-08T15:10:00Z',
     dueDate: '2026-06-22',
     items: [
@@ -195,7 +190,6 @@ const seed: DocFixture[] = [
     orderStatus: 'rejected',
     pointId: points[8].id,
     salesRepId: reps[4].id,
-    assignedRepId: null,
     createdAt: '2026-06-08T16:20:00Z',
     items: items([['prd-01', '100']]),
     signaturePresent: false,
@@ -213,7 +207,6 @@ const seed: DocFixture[] = [
     orderStatus: 'new',
     pointId: points[10].id,
     salesRepId: reps[4].id,
-    assignedRepId: null,
     createdAt: '2026-06-09T09:10:00Z',
     items: items([
       ['prd-03', '80'],
@@ -378,7 +371,6 @@ export function toDetail(d: DocFixture): DocumentDetail {
     ...(d.orderStatus ? { orderStatus: d.orderStatus } : {}),
     point: pointRef(d.pointId),
     salesRep: repRef(d.salesRepId),
-    assignedRep: d.assignedRepId ? repRef(d.assignedRepId) : null,
     createdAt: d.createdAt,
     dueDate: d.dueDate ?? null,
     items: d.items.map((it) => toDocItem(d, it)),

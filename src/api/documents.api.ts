@@ -90,8 +90,13 @@ export interface DocumentListItem {
 
 /**
  * Карточка документа (GET /documents/:id) — покрывает продажу и заказ.
- * Для заказа дополнительно приходят `orderStatus` и `assignedRep` (если ТП назначен),
- * а позиции несут `shippedQty`/`remainingQty` (частичная отгрузка, BP 6).
+ * Для заказа дополнительно приходит `orderStatus`, а позиции несут
+ * `shippedQty`/`remainingQty` — прогресс выгрузки товара ТП из машины (BP 6).
+ *
+ * ⚠ `salesRep` — это АВТОР документа (кто оформил заказ на точке), а НЕ исполнитель:
+ * после D61 заказ везёт ТП, закреплённый за точкой (`trade_point.salesRepId`), и при
+ * переназначении точки значения разойдутся. Поля `assignedRep` больше нет — офисного
+ * назначения исполнителя не существует (W15).
  */
 export interface DocumentDetail {
   id: string;
@@ -100,8 +105,6 @@ export interface DocumentDetail {
   orderStatus?: OrderStatus;
   point: PointRef;
   salesRep: SalesRepRef;
-  /** Назначенный на разгрузку ТП (только заказ + assign-rep). */
-  assignedRep?: SalesRepRef | null;
   createdAt: string;
   dueDate?: string | null;
   items: DocItem[];

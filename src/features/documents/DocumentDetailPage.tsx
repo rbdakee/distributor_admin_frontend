@@ -171,7 +171,8 @@ export function DocumentDetailPage() {
                   <Tr className="hover:bg-transparent">
                     <Th>Товар</Th>
                     <Th>Кол-во</Th>
-                    {isOrder && <Th>Отгружено</Th>}
+                    {isOrder && <Th>Выгружено</Th>}
+                    {isOrder && <Th>Остаток</Th>}
                     <Th>Цена</Th>
                     <Th>Сумма</Th>
                   </Tr>
@@ -183,6 +184,11 @@ export function DocumentDetailPage() {
                       <Td className="tabular-nums">{it.qty}</Td>
                       {isOrder && (
                         <Td className="tabular-nums text-muted-foreground">{it.shippedQty ?? '0'}</Td>
+                      )}
+                      {/* Остаток к выгрузке. Прочерк, а не '0': ноль читается как «всё
+                          выгружено», а отсутствие поля означает «бэкенд не сказал». */}
+                      {isOrder && (
+                        <Td className="tabular-nums font-medium">{it.remainingQty ?? '—'}</Td>
                       )}
                       <Td className="tabular-nums">{formatMinorToTenge(it.priceMinor)}</Td>
                       <Td className="tabular-nums font-medium">{formatMinorToTenge(it.sumMinor)}</Td>
@@ -219,14 +225,6 @@ export function DocumentDetailPage() {
               <dt className="text-muted-foreground">Срок оплаты</dt>
               <dd className="font-medium">{doc.dueDate ? doc.dueDate : '—'}</dd>
             </div>
-            {/* Легаси: назначение ТП офисом отменено — поле остаётся read-only для
-                старых заказов, пока бэкенд его отдаёт. */}
-            {doc.assignedRep && (
-              <div className="flex items-center justify-between gap-4">
-                <dt className="text-muted-foreground">Назначенный ТП</dt>
-                <dd className="font-medium">{doc.assignedRep.fullName}</dd>
-              </div>
-            )}
           </dl>
         </Section>
 
