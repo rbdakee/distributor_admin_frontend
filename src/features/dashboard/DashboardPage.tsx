@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { formatMinorToTenge } from '@/lib/money';
 import { formatDate } from '@/lib/date';
-import { getRole, isAdmin } from '@/lib/scope';
+import { getRole, isAdmin, isWarehouse } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import { useDashboard } from './queries';
 import { WidgetCard } from './widgets/WidgetCard';
@@ -65,7 +65,9 @@ function DashboardSkeleton() {
 export function DashboardPage() {
   const navigate = useNavigate();
   const date = useMemo(() => todayIso(), []);
-  const admin = isAdmin(getRole(useAuthStore((s) => s.user)));
+  const role = getRole(useAuthStore((s) => s.user));
+  const admin = isAdmin(role);
+  const warehouse = isWarehouse(role);
   const { data, isLoading, isError, error, refetch } = useDashboard(date);
 
   return (
@@ -141,7 +143,9 @@ export function DashboardPage() {
               onClick={() => navigate('/sync')}
             />
 
-            {/* Заказы, ждущие выгрузки ТП (склад клиенту не отгружает — решение 2026-08-08). */}
+            {/* Заказы, ждущие выгрузки ТП (склад клиенту не отгружает — решение 2026-08-08).
+                Роли «Склад» бэкенд отдаёт здесь всегда 0 (показатель не про её работу),
+                и ленты документов у неё нет — поэтому плитка для неё некликабельна. */}
             <WidgetCard
               title="Ждут выгрузки ТП"
               icon={PackageCheck}
@@ -156,7 +160,7 @@ export function DashboardPage() {
                 </span>
               }
               hint="новые заказы"
-              onClick={() => navigate('/documents?docType=order')}
+              onClick={warehouse ? undefined : () => navigate('/documents?docType=order')}
             />
 
             {/* Дебиторка */}

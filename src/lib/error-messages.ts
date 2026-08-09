@@ -86,6 +86,16 @@ const HTTP_MESSAGES: Record<number, string> = {
 };
 
 /**
+ * Технические `message` фреймворка — их нельзя показывать пользователю.
+ * Полевая `422` от `ValidationPipe` приходит с `code: null` и английским
+ * «Unprocessable Entity Exception»; `404` несуществующего маршрута — с «Cannot POST /...».
+ * Для таких ответов человекочитаемый текст даёт только фолбэк по HTTP-коду.
+ */
+function isTechnicalMessage(message: string): boolean {
+  return /Exception$/.test(message) || /^Cannot (GET|POST|PATCH|PUT|DELETE) /.test(message);
+}
+
+/**
  * Человекочитаемое сообщение для нормализованной ошибки.
  * Приоритет: домен-код → серверный `message` → фолбэк по HTTP → общий.
  */
@@ -93,7 +103,7 @@ export function getErrorMessage(apiError: ApiError): string {
   if (apiError.code && CODE_MESSAGES[apiError.code]) {
     return CODE_MESSAGES[apiError.code];
   }
-  if (apiError.message) {
+  if (apiError.message && !isTechnicalMessage(apiError.message)) {
     return apiError.message;
   }
   return HTTP_MESSAGES[apiError.status] ?? HTTP_MESSAGES[0];

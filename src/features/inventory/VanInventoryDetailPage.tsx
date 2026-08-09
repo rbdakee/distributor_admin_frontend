@@ -91,7 +91,7 @@ export function VanInventoryDetailPage() {
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setDialog('load')}>
             <PackagePlus />
-            Загрузка
+            Выдача со склада
           </Button>
           <Button variant="outline" size="sm" onClick={() => setDialog('handover')}>
             <PackageMinus />

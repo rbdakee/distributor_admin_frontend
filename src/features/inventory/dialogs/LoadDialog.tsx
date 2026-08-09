@@ -13,10 +13,15 @@ import {
 } from '@/components/ui/select';
 import { QtyInput } from '@/components/form/QtyInput';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
-import { toastApiError } from '@/lib/errors';
+import { parseApiError, toastApiError } from '@/lib/errors';
 import type { VanItemQtyDto } from '@/api/vanInventory.api';
-import { useProductsLookup, useVanLoad } from '../queries';
-import { toProductOptions, isPositiveQty } from '../lib';
+import {
+  useProductsLookup,
+  useRefreshVanInventory,
+  useVanLoad,
+  useWarehousesLookup,
+} from '../queries';
+import { toProductOptions, toWarehouseOptions, isPositiveQty } from '../lib';
 
 interface LoadDialogProps {
   open: boolean;
@@ -35,21 +40,34 @@ let uidSeq = 0;
 const newLine = (): LineItem => ({ uid: `l${uidSeq++}`, productId: '', qtyMinor: '0' });
 
 /**
- * A22 — диалог «Загрузка»: перенос/перецепка остатка ТП (onHand+). Список строк
- * «товар + количество», количество кратно упаковке. POST /van-inventory/:repId/load.
- * Это НЕ выдача со склада — просто корректирующий перенос van-остатка.
+ * A22 — диалог «Выдача со склада»: товар уходит со склада в машину ТП.
+ * POST /van-inventory/:repId/load.
+ *
+ * ⚠ С Wave 16 это СЦЕПЛЕННАЯ ПРОВОДКА (ADR D64): склад обязателен, одна транзакция
+ * списывает товар со склада и приходует его ТП. Без склада бэкенд отвечает полевой
+ * `422` — поэтому кнопка неактивна, пока склад не выбран.
  */
 export function LoadDialog({ open, onOpenChange, repId }: LoadDialogProps) {
   const products = useProductsLookup(open);
   const productOptions = useMemo(() => toProductOptions(products.data?.data), [products.data]);
+  const warehouses = useWarehousesLookup(open);
+  const warehouseOptions = useMemo(
+    () => toWarehouseOptions(warehouses.data?.data),
+    [warehouses.data],
+  );
   const mutation = useVanLoad(repId);
+  const refreshVanInventory = useRefreshVanInventory();
 
+  const [warehouseId, setWarehouseId] = useState('');
+  const [warehouseError, setWarehouseError] = useState<string | undefined>(undefined);
   const [lines, setLines] = useState<LineItem[]>([newLine()]);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (open) {
       setLines([newLine()]);
+      setWarehouseId('');
+      setWarehouseError(undefined);
       setSubmitted(false);
     }
   }, [open]);
@@ -85,17 +103,37 @@ export function LoadDialog({ open, onOpenChange, repId }: LoadDialogProps) {
     setSubmitted(true);
     if (busy) return;
     const invalid = lines.some((l) => lineError(l) !== undefined) || lines.every((l) => !l.productId);
-    if (invalid || hasDuplicates) return;
+    if (invalid || hasDuplicates || !warehouseId) return;
 
     const items: VanItemQtyDto[] = lines
       .filter((l) => l.productId && isPositiveQty(l.qtyMinor))
       .map((l) => ({ productId: l.productId, qtyMinor: l.qtyMinor }));
 
     try {
-      await mutation.mutateAsync({ items });
-      toast.success('Остаток ТП обновлён');
+      await mutation.mutateAsync({ warehouseId, items });
+      toast.success('Товар выдан ТП со склада');
       onOpenChange(false);
     } catch (err) {
+      const apiErr = parseApiError(err);
+      // Склад пропал/заархивировали, пока диалог был открыт. Ключ `errors.warehouseId`
+      // (склад лежит в ТЕЛЕ запроса) адресует ошибку прямо на селектор.
+      if (apiErr.status === 404 && apiErr.code === 'WAREHOUSE_NOT_FOUND') {
+        setWarehouseError('Склад недоступен — возможно, его перевели в архив. Выберите другой');
+        void warehouses.refetch();
+        return;
+      }
+      // ТП удалили / перевели в другую роль или компанию, пока диалог был открыт —
+      // повторять запрос бессмысленно, закрываем и даём экрану перечитать реестр.
+      if (apiErr.status === 404 && apiErr.code === 'USER_NOT_FOUND') {
+        toast.error('Торговый представитель больше не доступен — список обновлён');
+        refreshVanInventory();
+        onOpenChange(false);
+        return;
+      }
+      if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_WAREHOUSE_STOCK') {
+        toast.error('На складе не хватает товара — уменьшите количество или выберите другой склад');
+        return;
+      }
       toastApiError(err);
     }
   }
@@ -104,20 +142,57 @@ export function LoadDialog({ open, onOpenChange, repId }: LoadDialogProps) {
     <ResponsiveDialog
       open={open}
       onOpenChange={(v) => (busy ? undefined : onOpenChange(v))}
-      title="Загрузка товара ТП"
-      description="Перенос остатка на руки торговому представителю. Количество кратно упаковке."
+      title="Выдача товара ТП со склада"
+      description="Товар списывается с выбранного склада и приходуется в машину ТП одной операцией."
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Отмена
           </Button>
-          <Button type="button" onClick={handleSubmit} loading={busy} disabled={busy}>
-            Загрузить
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            loading={busy}
+            disabled={busy || !warehouseId}
+          >
+            Выдать
           </Button>
         </>
       }
     >
       <div className="space-y-4">
+        {/* Склад-источник: обязателен (Wave 16) — без него бэкенд отвечает 422. */}
+        <div className="space-y-1.5">
+          <Label htmlFor="load-warehouse">Склад-источник</Label>
+          <Select
+            value={warehouseId || undefined}
+            onValueChange={(v) => {
+              setWarehouseId(v);
+              setWarehouseError(undefined);
+            }}
+            disabled={busy || warehouses.isLoading}
+          >
+            <SelectTrigger id="load-warehouse" className="w-full">
+              <SelectValue
+                placeholder={warehouses.isLoading ? 'Загрузка…' : 'Выберите склад'}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {!warehouses.isLoading && warehouseOptions.length === 0 && (
+                <div className="px-3 py-2 text-sm text-muted-foreground">Нет складов</div>
+              )}
+              {warehouseOptions.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldError
+            message={warehouseError ?? (submitted && !warehouseId ? 'Выберите склад' : undefined)}
+          />
+        </div>
+
         {hasDuplicates && submitted && (
           <FieldError message="Товар повторяется — объедините строки" />
         )}

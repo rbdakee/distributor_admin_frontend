@@ -286,28 +286,39 @@ export function WarehouseDetailPage() {
         {w.archived ? <Badge tone="neutral">В архиве</Badge> : <Badge tone="success">Активен</Badge>}
       </div>
 
+      {/* Архивный склад: движение товара на него запрещено, правка остатка — нет. */}
+      {w.archived && (
+        <p className="rounded-lg border border-dashed bg-muted/40 p-3 text-sm text-muted-foreground">
+          Склад в архиве: движения товара по нему недоступны. Остаток можно списать
+          корректировкой с основанием — для этого восстанавливать склад не нужно.
+        </p>
+      )}
+
       {/* Действия */}
       {(canManage || canOperate || canCorrectTransfer) && (
         <div className="flex flex-wrap gap-2">
-          {canOperate && (
+          {canOperate && !w.archived && (
             <Button variant="outline" size="sm" onClick={() => setDialog('issue')}>
               <Send />
               Выдать ТП
             </Button>
           )}
-          {canOperate && (
+          {canOperate && !w.archived && (
             <Button variant="outline" size="sm" onClick={() => setDialog('receipt')}>
               <PackagePlus />
               Приёмка
             </Button>
           )}
+          {/* Корректировка остатка на архивном складе РАБОТАЕТ (единственное исключение
+              из правила, ADR D64) — прятать её нельзя, иначе чистка остатка закрытого
+              склада потребует «разархивировать → починить → заархивировать». */}
           {canManage && (
             <Button variant="outline" size="sm" onClick={() => setDialog('correct')}>
               <SlidersHorizontal />
               Корректировка
             </Button>
           )}
-          {canCorrectTransfer && (
+          {canCorrectTransfer && !w.archived && (
             <Button variant="outline" size="sm" onClick={() => setDialog('correctTransfer')}>
               <ArrowLeftRight />
               Корректировка перемещения
@@ -373,21 +384,21 @@ export function WarehouseDetailPage() {
           warehouse={w}
         />
       )}
-      {canOperate && (
+      {canOperate && !w.archived && (
         <IssueDialog
           open={dialog === 'issue'}
           onOpenChange={(v) => !v && setDialog(null)}
           warehouseId={w.id}
         />
       )}
-      {canOperate && (
+      {canOperate && !w.archived && (
         <ReceiptDialog
           open={dialog === 'receipt'}
           onOpenChange={(v) => !v && setDialog(null)}
           warehouseId={w.id}
         />
       )}
-      {canCorrectTransfer && id && (
+      {canCorrectTransfer && !w.archived && id && (
         <CorrectTransferDialog
           open={dialog === 'correctTransfer'}
           onOpenChange={(v) => !v && setDialog(null)}

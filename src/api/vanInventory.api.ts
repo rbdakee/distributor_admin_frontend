@@ -120,19 +120,33 @@ export interface VanItemQtyDto {
   counter?: VanCounter;
 }
 
-/** Тело POST /van-inventory/:repId/load — перенос/перецепка остатка (onHand+). */
+/**
+ * Тело POST /van-inventory/:repId/load — выдача товара со склада в машину ТП.
+ *
+ * ⚠ Wave 16: ручка СЦЕПЛЕНА СО СКЛАДОМ (ADR D64) — списывает товар с `warehouseId`
+ * и приходует его ТП одной транзакцией. `warehouseId` обязателен, переходного периода
+ * нет: тело без него отвергается полевой `422` с ключом `errors.warehouseId`.
+ */
 export interface VanLoadDto {
+  /** UUID склада-ИСТОЧНИКА этого тенанта. Архивный → `404 WAREHOUSE_NOT_FOUND`. */
+  warehouseId: string;
   items: VanItemQtyDto[];
 }
 
 /**
- * Тело POST /van-inventory/:repId/handover — сдача товара на склад.
+ * Тело POST /van-inventory/:repId/handover — сдача товара из машины ТП на склад.
  *
- * ⚠ Ручка ОДНОСТОРОННЯЯ: на склад она ничего не приходует (в отличие от мобильного
- * `van_return`). Приход оформляется через `POST /warehouses/:id/receipt`.
+ * ⚠ Wave 16: ручка СЦЕПЛЕНА СО СКЛАДОМ (ADR D64) — приходует товар на `warehouseId`
+ * и списывает его у ТП одной транзакцией. Отдельный `POST /warehouses/:id/receipt`
+ * для этого больше не нужен. `warehouseId` обязателен, как и у `load`.
+ *
  * Без `counter` возвратный товар вывести НЕЛЬЗЯ — форма обязана дать выбор категории.
+ * Обе категории приходуются складу одинаково (`receipt+`): отдельного складского типа
+ * под возвратный товар нет (D60).
  */
 export interface VanHandoverDto {
+  /** UUID склада-ПРИЁМНИКА этого тенанта. Архивный → `404 WAREHOUSE_NOT_FOUND`. */
+  warehouseId: string;
   items: VanItemQtyDto[];
 }
 
@@ -159,10 +173,22 @@ export const vanInventoryApi = {
   /** Сверка van-остатка конкретного ТП. */
   getByRep: (repId: string) =>
     http.get<VanReconciliation>(vanInventoryByRep(repId)).then((r) => r.data),
-  /** Загрузка/перенос остатка ТП → обновлённая сверка. */
+  /**
+   * Выдача со склада в машину ТП → обновлённая сверка ТП (НЕ сверка склада: если нужен
+   * склад, перечитать `GET /warehouses/:id/stock`).
+   * `404 USER_NOT_FOUND` (repId не ТП компании) / `404 WAREHOUSE_NOT_FOUND` (нет, чужой
+   * или архивный склад) / `422 INSUFFICIENT_WAREHOUSE_STOCK`. Отказ откатывает ОБЕ стороны.
+   */
   load: (repId: string, dto: VanLoadDto) =>
     http.post<VanReconciliation>(vanInventoryLoad(repId), dto).then((r) => r.data),
-  /** Сдача товара ТП на склад → обновлённая сверка. 422 INSUFFICIENT_VAN_STOCK. */
+  /**
+   * Сдача товара ТП на склад → обновлённая сверка ТП. `404 WAREHOUSE_NOT_FOUND` /
+   * `422 INSUFFICIENT_VAN_STOCK`.
+   *
+   * ⚠ `404 USER_NOT_FOUND` здесь НЕ приходит (в отличие от `load`): несуществующий repId
+   * упирается в неотрицательный гард реестра и даёт `422 INSUFFICIENT_VAN_STOCK`.
+   * Асимметрия намеренная — бэкенд держит её как известный follow-up.
+   */
   handover: (repId: string, dto: VanHandoverDto) =>
     http.post<VanReconciliation>(vanInventoryHandover(repId), dto).then((r) => r.data),
   /** Корректировка остатка ТП → обновлённая сверка. 422 REASON_REQUIRED / INSUFFICIENT_VAN_STOCK. */

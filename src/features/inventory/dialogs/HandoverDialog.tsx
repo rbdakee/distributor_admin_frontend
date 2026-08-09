@@ -15,8 +15,14 @@ import { QtyInput } from '@/components/form/QtyInput';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import type { VanCounter, VanItemQtyDto } from '@/api/vanInventory.api';
-import { useProductsLookup, useVanHandover } from '../queries';
-import { toProductOptions, isPositiveQty, COUNTER_OPTIONS, counterLabel } from '../lib';
+import { useProductsLookup, useVanHandover, useWarehousesLookup } from '../queries';
+import {
+  toProductOptions,
+  toWarehouseOptions,
+  isPositiveQty,
+  COUNTER_OPTIONS,
+  counterLabel,
+} from '../lib';
 
 interface HandoverDialogProps {
   open: boolean;
@@ -47,6 +53,10 @@ const lineKey = (l: LineItem) => `${l.productId}|${l.counter}`;
  * A22 — диалог «Сдача на склад»: вывод товара из машины ТП.
  * POST /van-inventory/:repId/handover, 422 INSUFFICIENT_VAN_STOCK.
  *
+ * ⚠ С Wave 16 ручка СЦЕПЛЕНА СО СКЛАДОМ (ADR D64): склад обязателен, одна транзакция
+ * приходует товар на склад и списывает его у ТП. Отдельная приёмка на A21 для этого
+ * больше не нужна — это была бы вторая, лишняя проводка.
+ *
  * ⚠ С Wave 14 у каждой строки есть ВЫБОР СЧЁТЧИКА: без него возвратный товар вывести
  * невозможно — запрос либо упрётся в 422 (в остатке машины его нет), либо спишет чужой
  * остаток и оставит «к возврату» висеть.
@@ -54,18 +64,28 @@ const lineKey = (l: LineItem) => `${l.productId}|${l.counter}`;
  * Одна позиция = один счётчик, поэтому сдать по одному товару и обычный, и возвратный
  * остаток — это ДВЕ строки с одинаковым товаром. Бэкенд это принимает (проводка на каждую
  * позицию, всё в одной транзакции), дублем считается только повтор пары «товар + счётчик».
+ * Складу обе категории приходуются одинаково (`receipt+`, D60).
  */
 export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProps) {
   const products = useProductsLookup(open);
   const productOptions = useMemo(() => toProductOptions(products.data?.data), [products.data]);
+  const warehouses = useWarehousesLookup(open);
+  const warehouseOptions = useMemo(
+    () => toWarehouseOptions(warehouses.data?.data),
+    [warehouses.data],
+  );
   const mutation = useVanHandover(repId);
 
+  const [warehouseId, setWarehouseId] = useState('');
+  const [warehouseError, setWarehouseError] = useState<string | undefined>(undefined);
   const [lines, setLines] = useState<LineItem[]>([newLine()]);
   const [submitted, setSubmitted] = useState(false);
 
   useEffect(() => {
     if (open) {
       setLines([newLine()]);
+      setWarehouseId('');
+      setWarehouseError(undefined);
       setSubmitted(false);
     }
   }, [open]);
@@ -100,18 +120,24 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
     setSubmitted(true);
     if (busy) return;
     const invalid = lines.some((l) => lineError(l) !== undefined) || lines.every((l) => !l.productId);
-    if (invalid || hasDuplicates) return;
+    if (invalid || hasDuplicates || !warehouseId) return;
 
     const items: VanItemQtyDto[] = lines
       .filter((l) => l.productId && isPositiveQty(l.qtyMinor))
       .map((l) => ({ productId: l.productId, qtyMinor: l.qtyMinor, counter: l.counter }));
 
     try {
-      await mutation.mutateAsync({ items });
+      await mutation.mutateAsync({ warehouseId, items });
       toast.success('Товар сдан на склад');
       onOpenChange(false);
     } catch (err) {
       const apiErr = parseApiError(err);
+      // Склад пропал/заархивировали, пока диалог был открыт (ключ `errors.warehouseId`).
+      if (apiErr.status === 404 && apiErr.code === 'WAREHOUSE_NOT_FOUND') {
+        setWarehouseError('Склад недоступен — возможно, его перевели в архив. Выберите другой');
+        void warehouses.refetch();
+        return;
+      }
       if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_VAN_STOCK') {
         // Счётчик в ошибке бэкенд не называет — подсказываем по составу формы.
         const counters = [...new Set(lines.filter((l) => l.productId).map((l) => l.counter))];
@@ -129,19 +155,56 @@ export function HandoverDialog({ open, onOpenChange, repId }: HandoverDialogProp
       open={open}
       onOpenChange={(v) => (busy ? undefined : onOpenChange(v))}
       title="Сдача товара на склад"
-      description="Вывод остатка из машины ТП. Категорию выбирайте по каждой строке; на склад товар этой операцией НЕ приходуется — приём оформляется отдельно."
+      description="Товар списывается у ТП и приходуется на выбранный склад одной операцией. Категорию выбирайте по каждой строке."
       footer={
         <>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Отмена
           </Button>
-          <Button type="button" onClick={handleSubmit} loading={busy} disabled={busy}>
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            loading={busy}
+            disabled={busy || !warehouseId}
+          >
             Сдать на склад
           </Button>
         </>
       }
     >
       <div className="space-y-4">
+        {/* Склад-приёмник: обязателен (Wave 16) — без него бэкенд отвечает 422. */}
+        <div className="space-y-1.5">
+          <Label htmlFor="ho-warehouse">Склад-приёмник</Label>
+          <Select
+            value={warehouseId || undefined}
+            onValueChange={(v) => {
+              setWarehouseId(v);
+              setWarehouseError(undefined);
+            }}
+            disabled={busy || warehouses.isLoading}
+          >
+            <SelectTrigger id="ho-warehouse" className="w-full">
+              <SelectValue
+                placeholder={warehouses.isLoading ? 'Загрузка…' : 'Выберите склад'}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {!warehouses.isLoading && warehouseOptions.length === 0 && (
+                <div className="px-3 py-2 text-sm text-muted-foreground">Нет складов</div>
+              )}
+              {warehouseOptions.map((o) => (
+                <SelectItem key={o.id} value={o.id}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <FieldError
+            message={warehouseError ?? (submitted && !warehouseId ? 'Выберите склад' : undefined)}
+          />
+        </div>
+
         {hasDuplicates && submitted && (
           <FieldError message="Товар с той же категорией повторяется — объедините строки" />
         )}

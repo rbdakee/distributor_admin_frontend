@@ -80,6 +80,13 @@
 }
 ```
 - Каждый виджет → клик ведёт в раздел/объект (DESIGN A2). Ошибки: `401`, `403`.
+- **Скоуп значений по ролям.** Виджеты вне скоупа роли приходят обнулёнными при НЕИЗМЕННОЙ форме
+  ответа — ключ не исчезает и `403` не отдаётся (образец D55). Так ведут себя `cashDesk` (только
+  admin) и rep-виджеты у роли `warehouse`. С Wave 16 (D64) к ним добавился **`ordersToShip`: у роли
+  `warehouse` он всегда `0`** — после D61 склад заказы не исполняет, их возит ТП выгрузкой из машины.
+  У `supervisor` показатель реальный, сужённый по его закреплённым ТП (D50).
+  Плитку показываем нулём, а не прячем, но для `warehouse` она **не кликабельна**: ленты документов
+  у этой роли нет.
 
 ---
 
@@ -394,14 +401,24 @@ BP 8). Полевые движения дебиторки (`sale`/`delivered_ord
 (знаковая дельта) + аудит `warehouse.correct` (атомарно). Без reason → `422 REASON_REQUIRED`; результат
 `stock < 0` → `422 INSUFFICIENT_WAREHOUSE_STOCK`. Баланс не правится напрямую — через движение `correction`.
 
-> **Разведение ролей `issue` vs van `load` (D16).** `POST /admin/warehouses/:id/issue` = СКЛАДСКАЯ
-> выдача: атомарно `warehouse_movement issue_to_rep−` (склад :id) **И** `van_inventory load+` (ТП). А
-> `POST /admin/van-inventory/:repId/load` (§8 van) = НЕскладская проводка `onHand+` — перецепка/перенос
-> остатка прошлого дня (BP п.251); склад НЕ трогает. Выдачу со склада оформляют через `issue`, а не
-> через van `load`.
+> **`issue` и van `load` — ОДНА И ТА ЖЕ сцепка (D16 + D64, Wave 16).** Обе ручки делают одно:
+> атомарно `warehouse_movement issue_to_rep−` (склад) **И** `van_inventory load+` (ТП). Разница
+> только в том, с какого экрана заходят: `POST /admin/warehouses/:id/issue` — склад в пути (A21),
+> `POST /admin/van-inventory/:repId/load` — склад в теле (`warehouseId`, A22). Самостоятельной
+> «нескладской» проводки `onHand+` больше НЕТ: с Wave 16 `load` без `warehouseId` отвергается.
+> Зеркально: van `handover` приходует товар на склад (`receipt+`, D53) — отдельная приёмка на A21
+> для этого не нужна.
 > Отгрузки заказа складом больше нет (решение владельца 2026-08-08): товар уходит клиенту только
 > через машину ТП — `issue` на складе, затем `delivery` в поле. Тип движения `shipment−` остаётся
 > только в истории старых заказов.
+
+> **Архивный склад (Wave 16, D64).** Архивация — soft-delete (`PATCH {archived:true}`). На всех
+> путях, ДВИГАЮЩИХ ТОВАР, архивный склад неотличим от несуществующего → `404 WAREHOUSE_NOT_FOUND`:
+> `issue`, `receipt`, `correct-transfer`, van `load`, van `handover`. **Единственное исключение —
+> `POST /admin/warehouses/:id/correct`: на архивном складе работает штатно** (иначе чистка остатка
+> закрытого склада требовала бы разархивации). Чтения (карточка, `stock`, `movements`) не менялись.
+> Ключ в карте `errors` называет поле ЭТОГО запроса: `warehouseId` — когда склад в теле (A22),
+> `id` — когда в пути (`/warehouses/:id/...`); `code` и `message` одинаковые.
 
 ### Товар у ТП и сверка (A22, BP 4) — реестр Wave 2
 
@@ -413,14 +430,16 @@ correction — одна транзакция). Мутации — `@Roles(admin)
 | --- | --- | --- | --- |
 | `GET` | `/admin/van-inventory` | admin/supervisor (скоуп) | По каждому ТП: остаток (`onHandMinor`), «к возврату» (`toReturnMinor`), число позиций (пагинация) |
 | `GET` | `/admin/van-inventory/:repId` | admin/supervisor (скоуп) | Движения + **сверка** |
-| `POST` | `/admin/van-inventory/:repId/load` | admin | **Загрузка товара ТП** (`load`, +onHand) — выдача/перенос остатка |
-| `POST` | `/admin/van-inventory/:repId/handover` | admin | **Сдача товара на склад** (`handover`, −onHand) |
+| `POST` | `/admin/van-inventory/:repId/load` | admin | **Выдача со склада в машину** — сцепка `issue_to_rep−` (склад) + `load+` (ТП); `warehouseId` в теле ОБЯЗАТЕЛЕН |
+| `POST` | `/admin/van-inventory/:repId/handover` | admin | **Сдача из машины на склад** — сцепка `receipt+` (склад) + `handover−`/`handover_return−` (ТП); `warehouseId` ОБЯЗАТЕЛЕН |
 | `POST` | `/admin/van-inventory/:repId/correct` | admin | Корректировка остатка (reason → `correction` + аудит) |
 
-> **Сцепка со складом (Wave 2 Сессия 2 — провязана).** Складская выдача ТП (склад `issue_to_rep−` И
-> van `load+` атомарно) оформляется через `POST /admin/warehouses/:id/issue` (§8 склады, D16). Этот же
-> `POST /admin/van-inventory/:repId/load` — САМОСТОЯТЕЛЬНАЯ проводка `onHand+` (НЕ трогает склад):
-> перецепка / перенос остатка прошлого дня (BP п.251). См. заметку «Разведение ролей (D16)» в §8 складов.
+> **Сцепка со складом (Wave 16, D64).** ОБЕ мутации A22 — двусторонние проводки, у каждой в теле
+> обязательный `warehouseId`: `load` списывает товар с этого склада, `handover` приходует на него.
+> Товар «из воздуха» и «в никуда» больше не проводится. Частичного эффекта не бывает: любой отказ
+> откатывает обе стороны, локально ничего досчитывать не надо. Ответ `200` — сверка ТП (НЕ склада):
+> если после операции нужен склад, перечитать `GET /admin/warehouses/:id/stock`.
+> См. заметки «issue и van load» и «Архивный склад» в §8 складов.
 
 **`GET /admin/van-inventory/:repId` (сверка, BP 4):**
 ```json
@@ -438,19 +457,33 @@ correction — одна транзакция). Мутации — `@Roles(admin)
 знаковая сумма движений (`Σ deltaMinor`), включая корректировки, поэтому при отсутствии дрейфа
 `mismatch = 0`; `actual = on_hand`; `mismatch = expected − actual`. Все величины — строкой minor units.
 
-**`POST /admin/van-inventory/:repId/load` (DOCS-FIRST новый, Wave 2):**
+**`POST /admin/van-inventory/:repId/load` (Wave 16 — сцепка со складом):**
 ```json
-{ "items": [ { "productId": "018f...", "qtyMinor": "100" }, { "productId": "018f...", "qtyMinor": "60" } ] }
+{ "warehouseId": "018f...",
+  "items": [ { "productId": "018f...", "qtyMinor": "100" }, { "productId": "018f...", "qtyMinor": "60" } ] }
 ```
-Непустой список; `qtyMinor` — неотрицательное целое строкой. Эффект (атомарно): на каждую позицию
-движение `load` + `onHand += qtyMinor`. Ответ `200` — обновлённая сверка ТП (как `GET .../:repId`).
+`warehouseId` — UUID склада-ИСТОЧНИКА этого тенанта, **обязателен** (переходного периода нет).
+Непустой список; `qtyMinor` — неотрицательное целое строкой. Эффект (атомарно, на каждую позицию):
+`warehouse_movement issue_to_rep−` со склада → `van_inventory load+` у ТП. Ответ `200` — сверка ТП.
 
-**`POST /admin/van-inventory/:repId/handover` (DOCS-FIRST новый, Wave 2):**
+Ошибки: без/битый `warehouseId` → **полевая** `422` (`code: null`, ключ `errors.warehouseId` —
+ветвиться по КЛЮЧУ, а не по тексту `class-validator`); `:repId` не ТП компании → `404 USER_NOT_FOUND`
+(`errors.salesRepId`, гард ДО движений); нет/чужой/архивный склад → `404 WAREHOUSE_NOT_FOUND`
+(`errors.warehouseId`); мало на складе → `422 INSUFFICIENT_WAREHOUSE_STOCK` (карты `errors` нет).
+
+**`POST /admin/van-inventory/:repId/handover` (Wave 16 — сцепка со складом):**
 ```json
-{ "items": [ { "productId": "018f...", "qtyMinor": "10" } ] }
+{ "warehouseId": "018f...",
+  "items": [ { "productId": "018f...", "qtyMinor": "10" },
+             { "productId": "018f...", "qtyMinor": "6", "counter": "toReturn" } ] }
 ```
-Эффект: движение `handover` + `onHand −= qtyMinor`. Ответ `200` — сверка ТП. Если `handover > onHand`
-→ `422 INSUFFICIENT_VAN_STOCK` (счётчик неотрицателен; иначе была бы 500).
+`warehouseId` — склад-ПРИЁМНИК, обязателен так же. Эффект: `warehouse_movement receipt+` на склад →
+списание у ТП (`handover−` или `handover_return−` по `items[].counter`). Обе категории приходуются
+складу одинаково — отдельного складского типа под возвратный товар нет (D60).
+
+Ошибки: `handover > остатка выбранного счётчика` → `422 INSUFFICIENT_VAN_STOCK`; архивный/чужой склад
+→ `404 WAREHOUSE_NOT_FOUND`. ⚠ `404 USER_NOT_FOUND` здесь **не приходит** (в отличие от `load`):
+несуществующий `:repId` упирается в неотрицательный гард реестра и даёт `422 INSUFFICIENT_VAN_STOCK`.
 
 **`POST /admin/van-inventory/:repId/correct` (ОПАСНОЕ):**
 ```json

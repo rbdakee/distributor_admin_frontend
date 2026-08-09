@@ -509,9 +509,13 @@ warehouse:   Обзор · Остатки · Товар у ТП · Монито�
   `receipt−issue_to_rep−shipment=stock`), `:id/movements`. `POST /warehouses`, `PATCH` (правка/архив),
   `:id/issue` (СЦЕПКА: склад− + ТП load+), `:id/receipt`, `:id/correct` (reason, опасное).
   `:id/correct-transfer` (сцепка склад↔ТП, D54). Очереди заказов к отгрузке НЕТ. `issue-requests` 🟡.
-  Состояния: низкие остатки, расхождение сверки (акцент). Диалоги выдачи/приёмки/корректировки (Qty-инпуты).
+  Состояния: низкие остатки, расхождение сверки (акцент), склад в архиве. Диалоги выдачи/приёмки/
+  корректировки (Qty-инпуты). **Архивный склад (D64):** проводки (`issue`/`receipt`/`correct-transfer`)
+  скрыты — бэкенд отвечает `404 WAREHOUSE_NOT_FOUND`; корректировка остатка остаётся доступной.
 - **A22 Товар у ТП** 🟢 — `GET /admin/van-inventory`, `:repId` (сверка `load−sale−delivery+return−handover=
   on_hand`). `:repId/load`, `:repId/handover`, `:repId/correct` (reason). Расхождение сверки — акцент.
+  **Сцепка со складом (D64):** у `load`/`handover` в теле обязателен `warehouseId` (селектор склада
+  в диалоге, кнопка неактивна без выбора); проводка двусторонняя, после неё инвалидируется и склад.
 - **A23 Наличные у ТП** 🟢 (admin) — `GET /admin/cash`, `:repId` (сверка `payment_in−refund_out−deposit=cash`).
   `:repId/deposit` (инкассация), `:repId/correct` (reason). К сдаче/расхождение — акцент.
 

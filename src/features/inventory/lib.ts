@@ -19,6 +19,17 @@ export function toProductOptions(products: Product[] | undefined): ProductOption
   }));
 }
 
+/**
+ * Опции селекта склада для выдачи/сдачи (Wave 16). Архивные сюда не попадают —
+ * их не отдаёт сам `GET /warehouses` без `archived=true`.
+ */
+export function toWarehouseOptions(
+  warehouses: { id: string; name: string }[] | undefined,
+): { id: string; label: string }[] {
+  if (!warehouses) return [];
+  return warehouses.map((w) => ({ id: w.id, label: w.name }));
+}
+
 /** Колонка сверки: ключ позиции + ru-подпись. */
 export interface ReconColumn {
   key: keyof VanReconItem & string;

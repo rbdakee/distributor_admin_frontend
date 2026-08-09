@@ -8,6 +8,7 @@ import {
   type VanCorrectDto,
 } from '@/api/vanInventory.api';
 import { catalogApi, type Product } from '@/api/catalog.api';
+import { warehousesApi, type Warehouse } from '@/api/warehouses.api';
 import type { ListParams, Paginated } from '@/api/types';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
@@ -52,6 +53,23 @@ export function useProductsLookup(enabled = true) {
   });
 }
 
+/**
+ * Лёгкий список складов — для селекта «откуда/куда» в выдаче и сдаче (Wave 16).
+ *
+ * Фильтровать архивные на клиенте НЕ нужно: `GET /warehouses` без `archived=true`
+ * их не отдаёт, а проводка на архивный склад всё равно даёт `404 WAREHOUSE_NOT_FOUND`.
+ * `limit: 100` — бэкенд капает лимит сотней, больше просить нельзя (422).
+ */
+export function useWarehousesLookup(enabled = true) {
+  const params = { limit: 100 } as const;
+  return useQuery<Paginated<Warehouse>>({
+    queryKey: ['warehouses', 'lookup', params] as const,
+    queryFn: () => warehousesApi.list(params),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
 /* ─────────────────────────── Мутации ─────────────────────────── */
 
 /** Инвалидация сверки ТП + списков (после load/handover/correct). */
@@ -63,19 +81,50 @@ function useInvalidateVanInventory() {
   };
 }
 
+/**
+ * Перечитать реестр «Товар у ТП» целиком — нужно там, где ошибка сообщает, что
+ * состояние на экране устарело (например `404 USER_NOT_FOUND`: ТП удалили или
+ * перевели, пока диалог был открыт).
+ */
+export function useRefreshVanInventory() {
+  const qc = useQueryClient();
+  return () => void qc.invalidateQueries({ queryKey: vanInventoryKeys.all });
+}
+
+/**
+ * Инвалидация ВСЕГО складского домена — префикс совпадает с `warehousesKeys.all`
+ * (литерал, а не импорт: `features/warehouses/queries` уже импортирует `vanInventoryKeys`
+ * отсюда, обратный импорт замкнул бы цикл).
+ *
+ * Нужна с Wave 16: выдача и сдача — сцеплённые проводки, они двигают и складской реестр,
+ * поэтому сверка склада и лента его движений после них устаревают.
+ */
+function useInvalidateWarehouses() {
+  const qc = useQueryClient();
+  return () => void qc.invalidateQueries({ queryKey: ['warehouses'] });
+}
+
 export function useVanLoad(repId: string) {
   const invalidate = useInvalidateVanInventory();
+  const invalidateWarehouses = useInvalidateWarehouses();
   return useMutation<VanReconciliation, unknown, VanLoadDto>({
     mutationFn: (dto) => vanInventoryApi.load(repId, dto),
-    onSuccess: () => invalidate(repId),
+    onSuccess: () => {
+      invalidate(repId);
+      invalidateWarehouses();
+    },
   });
 }
 
 export function useVanHandover(repId: string) {
   const invalidate = useInvalidateVanInventory();
+  const invalidateWarehouses = useInvalidateWarehouses();
   return useMutation<VanReconciliation, unknown, VanHandoverDto>({
     mutationFn: (dto) => vanInventoryApi.handover(repId, dto),
-    onSuccess: () => invalidate(repId),
+    onSuccess: () => {
+      invalidate(repId);
+      invalidateWarehouses();
+    },
   });
 }
 
