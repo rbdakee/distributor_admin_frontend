@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronUp, GripVertical, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/cn';
 
@@ -8,6 +9,11 @@ export interface RouteItemData {
   id: string;
   name: string;
   address?: string | null;
+  /**
+   * Точка больше не закреплена за ТП маршрута (её нет в справочнике территории).
+   * Бэк отвергнет такой состав — `422 ROUTE_POINT_OUT_OF_SCOPE` (W17, D65).
+   */
+  stale?: boolean;
 }
 
 interface SortableRouteItemProps {
@@ -49,6 +55,7 @@ export function SortableRouteItem({
       style={style}
       className={cn(
         'flex items-center gap-2 rounded-lg border bg-card p-2',
+        item.stale && 'border-destructive/40 bg-destructive/5',
         isDragging && 'z-10 shadow-lg ring-2 ring-ring',
       )}
     >
@@ -70,7 +77,16 @@ export function SortableRouteItem({
 
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium">{item.name}</div>
-        {item.address && <div className="truncate text-xs text-muted-foreground">{item.address}</div>}
+        {item.stale ? (
+          <Badge tone="danger" className="mt-0.5">
+            <AlertTriangle aria-hidden="true" />
+            Не закреплена за ТП
+          </Badge>
+        ) : (
+          item.address && (
+            <div className="truncate text-xs text-muted-foreground">{item.address}</div>
+          )
+        )}
       </div>
 
       {/* Fallback-стрелки для тача/клавиатуры. */}

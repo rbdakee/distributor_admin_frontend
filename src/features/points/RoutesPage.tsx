@@ -16,7 +16,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CalendarDays, Copy, MapPinPlus, Route as RouteIcon, Save } from 'lucide-react';
+import { AlertTriangle, CalendarDays, Copy, MapPinPlus, Route as RouteIcon, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { DatePicker } from '@/components/form/DatePicker';
@@ -25,16 +25,15 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { getRole } from '@/lib/scope';
-import { toastApiError } from '@/lib/errors';
+import { parseApiError } from '@/lib/errors';
 import { useAuthStore } from '@/features/auth/store';
-import { pointsApi, type Point } from '@/api/points.api';
 import { routePointIds } from '@/api/routes.api';
-import { useQuery } from '@tanstack/react-query';
 import {
   useRoutes,
   useCreateRoute,
   useUpdateRoute,
   useCopyRoute,
+  useRepPoints,
   useSalesRepsLookup,
 } from './queries';
 import { toUserOptions } from './lib';
@@ -47,6 +46,21 @@ function toISODate(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+/** Дата 'YYYY-MM-DD' минус один день (источник для копирования состава). */
+function prevISODate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return toISODate(new Date(y, m - 1, d - 1));
+}
+
+/** Склонение «точка» для счётчика в предупреждении. */
+function pluralPoints(n: number): string {
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return `${n} точка`;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${n} точки`;
+  return `${n} точек`;
 }
 
 /** A10 — Маршруты: выбор ТП + дата, drag-упорядочивание точек, сохранение/копирование. */
@@ -71,46 +85,67 @@ export function RoutesPage() {
     queryEnabled,
   );
 
-  // Точки территории выбранного ТП (для добавления в маршрут).
-  const territoryQuery = useQuery({
-    queryKey: ['points', 'territory', salesRepId] as const,
-    queryFn: () => pointsApi.list({ salesRepId, status: 'active', limit: 100 }),
-    enabled: Boolean(allowed && salesRepId),
-    staleTime: 60_000,
-  });
+  // Существующий маршрут на дату (первый из списка).
+  const existingRoute = routesQuery.data?.data?.[0];
+
+  /**
+   * Точки, закреплённые за ТП: и справочник добавления, и эталон для проверки состава
+   * (гард W17 `ROUTE_POINT_OUT_OF_SCOPE`). Статус тут НЕ фильтруем — бэк смотрит только
+   * на закрепление; `active` отбираем ниже, в списке добавления.
+   */
+  const repPointsQuery = useRepPoints(salesRepId, allowed);
+  const repPoints = useMemo(() => repPointsQuery.data ?? [], [repPointsQuery.data]);
+
+  /**
+   * Маршрут прошлого дня — источник копирования: `POST /routes/:id/copy` дублирует состав
+   * ИСХОДНОГО маршрута на дату + 1 день (A10), поэтому копировать нужно вчерашний маршрут,
+   * а спрашивать об этом — когда на выбранную дату маршрута ещё нет.
+   */
+  const prevIsoDate = isoDate ? prevISODate(isoDate) : undefined;
+  const prevRouteQuery = useRoutes(
+    { salesRepId, date: prevIsoDate, limit: 100 },
+    Boolean(queryEnabled && routesQuery.isSuccess && !existingRoute),
+  );
+  const prevRoute = prevRouteQuery.data?.data?.[0];
 
   const createMut = useCreateRoute();
   const updateMut = useUpdateRoute();
   const copyMut = useCopyRoute();
 
-  // Существующий маршрут на дату (первый из списка).
-  const existingRoute = routesQuery.data?.data?.[0];
-  const territoryPoints = useMemo(
-    () => (territoryQuery.data?.data ?? []) as Point[],
-    [territoryQuery.data],
-  );
   const pointById = useMemo(() => {
-    const map = new Map<string, Point>();
-    for (const p of territoryPoints) map.set(p.id, p);
-    // Маршрут содержит точки как {pointId, order} — id берём из pointId.
+    const map = new Map<string, { name: string; address?: string | null }>();
+    for (const p of repPoints) map.set(p.id, { name: p.name, address: p.address });
+    // Толерантность: имя/адрес внутри состава маршрута бэк не шлёт (K1), но если придут — берём.
     for (const rp of existingRoute?.points ?? []) {
-      if (!map.has(rp.pointId)) {
-        map.set(rp.pointId, { id: rp.pointId, name: rp.name ?? rp.pointId, address: rp.address, pointStatus: 'active', salesBlocked: false } as Point);
+      if (!map.has(rp.pointId) && rp.name) {
+        map.set(rp.pointId, { name: rp.name, address: rp.address });
       }
     }
     return map;
-  }, [territoryPoints, existingRoute]);
+  }, [repPoints, existingRoute]);
+
+  const repPointIdSet = useMemo(() => new Set(repPoints.map((p) => p.id)), [repPoints]);
+
+  /**
+   * Судить о «чужих» точках можно, только когда справочник ТП реально загружен и непуст.
+   * Пустой ответ неотличим от суженного скоупа (supervisor видит не всех ТП), а ложно
+   * помеченный состав заблокировал бы легальное сохранение — в этом случае молчим и
+   * оставляем последнее слово за 422 бэкенда.
+   */
+  const scopeKnown = repPointsQuery.isSuccess && repPoints.length > 0;
 
   // Синхронизируем порядок из загруженного маршрута (points → pointId, упорядоченные по order).
+  // Зависимости — примитивы: рефетч с тем же составом не должен затирать несохранённые правки.
+  const serverOrderKey = existingRoute ? routePointIds(existingRoute).join(',') : '';
   useEffect(() => {
     if (!queryEnabled) {
       setOrder([]);
       return;
     }
     if (routesQuery.isSuccess) {
-      setOrder(routePointIds(existingRoute));
+      setOrder(serverOrderKey ? serverOrderKey.split(',') : []);
     }
-  }, [routesQuery.isSuccess, existingRoute, queryEnabled]);
+  }, [routesQuery.isSuccess, serverOrderKey, queryEnabled]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -122,15 +157,23 @@ export function RoutesPage() {
     () =>
       order.map((id) => {
         const p = pointById.get(id);
-        return { id, name: p?.name ?? id, address: p?.address ?? undefined };
+        return {
+          id,
+          name: p?.name ?? id,
+          address: p?.address ?? undefined,
+          stale: scopeKnown && !repPointIdSet.has(id),
+        };
       }),
-    [order, pointById],
+    [order, pointById, scopeKnown, repPointIdSet],
   );
 
-  /** Точки территории, ещё не добавленные в маршрут. */
+  /** Точки, потерявшие закрепление за ТП, — бэк отвергнет такой состав (W17). */
+  const staleCount = useMemo(() => items.filter((i) => i.stale).length, [items]);
+
+  /** Активные точки ТП, ещё не добавленные в маршрут. */
   const availableToAdd = useMemo(
-    () => territoryPoints.filter((p) => !order.includes(p.id)),
-    [territoryPoints, order],
+    () => repPoints.filter((p) => p.pointStatus === 'active' && !order.includes(p.id)),
+    [repPoints, order],
   );
 
   function handleDragEnd(event: DragEndEvent) {
@@ -154,8 +197,27 @@ export function RoutesPage() {
 
   const busy = createMut.isPending || updateMut.isPending || copyMut.isPending;
 
+  /**
+   * Отказ ручек маршрута. На `ROUTE_POINT_OUT_OF_SCOPE` (W17) проверка идёт ДО записи —
+   * состав не изменился, форму оставляем как есть и перечитываем справочник точек ТП:
+   * типовая причина отказа в том, что закрепление точки поменялось при открытой форме.
+   */
+  function handleRouteError(err: unknown, outOfScopeHint?: string) {
+    const apiError = parseApiError(err);
+    if (apiError.code === 'ROUTE_POINT_OUT_OF_SCOPE') {
+      void repPointsQuery.refetch();
+      toast.error(outOfScopeHint ?? apiError.message);
+      return;
+    }
+    toast.error(apiError.message);
+  }
+
   async function handleSave() {
     if (!salesRepId || !isoDate) return;
+    if (staleCount > 0) {
+      toast.error('Уберите точки, не закреплённые за ТП, — бэкенд отклонит такой состав');
+      return;
+    }
     try {
       if (existingRoute) {
         await updateMut.mutateAsync({ id: existingRoute.id, dto: { pointIds: order } });
@@ -165,18 +227,22 @@ export function RoutesPage() {
       toast.success('Маршрут сохранён');
       void routesQuery.refetch();
     } catch (err) {
-      toastApiError(err);
+      handleRouteError(err);
     }
   }
 
+  /** Копирует состав маршрута прошлого дня на выбранную дату (`copy` пишет на дату + 1). */
   async function handleCopy() {
-    if (!existingRoute) return;
+    if (!prevRoute) return;
     try {
-      await copyMut.mutateAsync({ id: existingRoute.id });
-      toast.success('Маршрут скопирован');
+      await copyMut.mutateAsync({ id: prevRoute.id });
+      toast.success('Маршрут скопирован с прошлого дня');
       void routesQuery.refetch();
     } catch (err) {
-      toastApiError(err);
+      handleRouteError(
+        err,
+        'В маршруте прошлого дня есть точка, не закреплённая за этим ТП, — поправьте закрепление точки или соберите маршрут заново',
+      );
     }
   }
 
@@ -229,27 +295,56 @@ export function RoutesPage() {
               variant="outline"
               size="sm"
               onClick={() => setAddOpen(true)}
-              disabled={busy || territoryQuery.isLoading}
+              disabled={busy || repPointsQuery.isLoading}
             >
               <MapPinPlus />
               Добавить точки
             </Button>
-            {existingRoute && (
-              <Button variant="outline" size="sm" onClick={handleCopy} disabled={busy}>
+            {!existingRoute && prevRoute && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCopy}
+                disabled={busy || prevRouteQuery.isFetching}
+              >
                 <Copy />
                 Копировать с прошлого дня
               </Button>
             )}
-            <Button size="sm" onClick={handleSave} disabled={busy} className="ml-auto" loading={busy}>
+            <Button
+              size="sm"
+              onClick={handleSave}
+              disabled={busy || staleCount > 0}
+              className="ml-auto"
+              loading={busy}
+            >
               <Save />
               Сохранить маршрут
             </Button>
           </div>
 
+          {/* Состав содержит точки, потерявшие закрепление за ТП (W17, ADR D65). */}
+          {staleCount > 0 && (
+            <div
+              className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-destructive"
+              role="alert"
+            >
+              <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <p className="text-sm font-semibold">Состав маршрута устарел</p>
+                <p className="text-sm">
+                  {pluralPoints(staleCount)} в маршруте больше не закреплены за этим ТП. Уберите их
+                  из состава — иначе сохранение будет отклонено.
+                </p>
+              </div>
+            </div>
+          )}
+
           {!existingRoute && (
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <CalendarDays className="size-4" aria-hidden="true" />
-              Маршрут на эту дату ещё не построен — добавьте точки территории и сохраните.
+              Маршрут на эту дату ещё не построен — добавьте точки территории и сохраните
+              {prevRoute ? ' или скопируйте состав с прошлого дня' : ''}.
             </p>
           )}
 
@@ -260,7 +355,7 @@ export function RoutesPage() {
               title="В маршруте нет точек"
               hint="Добавьте точки территории и расставьте их в порядке обхода."
               action={
-                <Button onClick={() => setAddOpen(true)} disabled={territoryQuery.isLoading}>
+                <Button onClick={() => setAddOpen(true)} disabled={repPointsQuery.isLoading}>
                   <MapPinPlus />
                   Добавить точки
                 </Button>
@@ -298,18 +393,20 @@ export function RoutesPage() {
         open={addOpen}
         onOpenChange={setAddOpen}
         title="Добавить точки в маршрут"
-        description="Точки активной территории выбранного ТП."
+        description="Активные точки, закреплённые за выбранным ТП."
         footer={
           <Button type="button" onClick={() => setAddOpen(false)}>
             Готово
           </Button>
         }
       >
-        {territoryQuery.isLoading ? (
+        {repPointsQuery.isLoading ? (
           <TableSkeleton rows={5} cols={1} />
         ) : availableToAdd.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">
-            Все доступные точки уже в маршруте.
+            {repPoints.length === 0
+              ? 'За этим ТП не закреплено ни одной точки — закрепите точки в разделе «Точки».'
+              : 'Все доступные точки уже в маршруте.'}
           </p>
         ) : (
           <ul className="max-h-[50vh] space-y-2 overflow-y-auto">

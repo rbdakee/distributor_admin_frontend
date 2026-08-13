@@ -78,6 +78,35 @@ export function useSupervisorsLookup(enabled = true) {
   });
 }
 
+/** Потолок догрузки справочника точек ТП (бэк капает limit на 100 — common §3.2). */
+const REP_POINTS_MAX_PAGES = 10;
+
+/**
+ * Все точки, закреплённые за ТП — справочник билдера маршрута (A10).
+ *
+ * Без фильтра `status`: гард W17 (`ROUTE_POINT_OUT_OF_SCOPE`, D65) проверяет ТОЛЬКО
+ * закрепление точки за ТП, а не её жизненный цикл, поэтому приостановленная, но
+ * закреплённая точка для маршрута легальна — фильтровать `active` нужно на клиенте
+ * и только в списке добавления. Страницы догружаются: с одной страницей (limit 100)
+ * точки за первой сотней выглядели бы «чужими» и не попадали бы в маршрут.
+ */
+export function useRepPoints(salesRepId: string | undefined, enabled = true) {
+  return useQuery<Point[]>({
+    queryKey: [...pointsKeys.lists(), 'byRep', salesRepId ?? ''] as const,
+    queryFn: async () => {
+      const acc: Point[] = [];
+      for (let page = 1; page <= REP_POINTS_MAX_PAGES; page += 1) {
+        const res = await pointsApi.list({ salesRepId, page, limit: 100 });
+        acc.push(...(res.data ?? []));
+        if (!res.hasNextPage) break;
+      }
+      return acc;
+    },
+    enabled: Boolean(enabled && salesRepId),
+    staleTime: 60_000,
+  });
+}
+
 /** Лёгкий список чек-листов — для селекта checklistId (read-only A27). */
 export function useChecklistsLookup(enabled = true) {
   const params: ListParams = { limit: 100 };
