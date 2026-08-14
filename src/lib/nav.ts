@@ -4,6 +4,9 @@
  * Импортируется и десктопным Sidebar, и мобильным BottomNav (блок 2D), и хуком `useScopedNav`.
  * Видимость пунктов/групп считается по роли (`roles`) хелпером `canSee` из `lib/scope`.
  * Иконки — из `lucide-react`.
+ *
+ * Двухуровневая навигация: в сайдбаре — только группы (верхний уровень), их пункты
+ * (подменю) показывает `SubNav` в хедере для активной группы.
  */
 
 import type { LucideIcon } from 'lucide-react';
@@ -30,6 +33,7 @@ import {
   BookOpen,
   ListChecks,
   Settings,
+  ShieldCheck,
 } from 'lucide-react';
 import type { WebRole } from './scope';
 
@@ -41,9 +45,10 @@ export interface NavItem {
   roles: WebRole[];
 }
 
-/** Группа пунктов меню (раздел сайдбара). */
+/** Группа пунктов меню (раздел сайдбара). Иконка — для свёрнутого рейла. */
 export interface NavGroup {
   label: string;
+  icon: LucideIcon;
   items: NavItem[];
 }
 
@@ -54,6 +59,7 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Обзор',
+    icon: LayoutDashboard,
     items: [
       {
         path: '/dashboard',
@@ -65,6 +71,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Поле',
+    icon: Footprints,
     items: [
       { path: '/visits', label: 'Визиты', icon: Footprints, roles: ['admin', 'supervisor'] },
       { path: '/photos', label: 'Фото-лента', icon: Camera, roles: ['admin', 'supervisor'] },
@@ -73,6 +80,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Точки',
+    icon: Store,
     items: [
       { path: '/points', label: 'Список точек', icon: Store, roles: ['admin', 'supervisor'] },
       { path: '/routes', label: 'Маршруты', icon: Route, roles: ['admin', 'supervisor'] },
@@ -80,6 +88,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Команда',
+    icon: Users,
     items: [
       { path: '/employees', label: 'Сотрудники', icon: Users, roles: ['admin', 'supervisor'] },
       { path: '/users', label: 'Пользователи', icon: UserCog, roles: ['admin'] },
@@ -87,6 +96,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Документы',
+    icon: FileText,
     items: [
       // Пункт назван иначе, чем группа: у supervisor'а группа схлопывается в один пункт
       // (возвраты admin-only), и одноимённые «Документы → Документы» читались как ошибка.
@@ -101,6 +111,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Финансы',
+    icon: Wallet,
     items: [
       { path: '/receivables', label: 'Сводка дебиторки', icon: Wallet, roles: ['admin'] },
       { path: '/receivables/debtors', label: 'Должники', icon: UsersRound, roles: ['admin'] },
@@ -113,6 +124,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Склад и ТП',
+    icon: Warehouse,
     items: [
       {
         path: '/warehouses',
@@ -131,6 +143,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Контроль',
+    icon: ShieldCheck,
     items: [
       {
         path: '/sync',
@@ -143,6 +156,7 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Настройки',
+    icon: Settings,
     items: [
       { path: '/catalog', label: 'Справочники', icon: BookOpen, roles: ['admin'] },
       { path: '/checklists', label: 'Чек-листы', icon: ListChecks, roles: ['admin'] },
@@ -150,6 +164,36 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+/**
+ * Первый доступный пункт группы — куда ведёт клик по группе в свёрнутом сайдбаре.
+ * Группы без видимых пунктов сюда не доезжают (их отсекает `useScopedNav`).
+ */
+export function groupHref(group: NavGroup): string {
+  return group.items[0]?.path ?? '/dashboard';
+}
+
+/**
+ * Группа, которой принадлежит текущий путь: побеждает пункт с самым длинным
+ * совпавшим префиксом (иначе `/receivables` перебивал бы `/receivables/debtors`).
+ * Возвращает `null` для путей, не принадлежащих ни одной группе.
+ */
+export function findActiveGroup(groups: NavGroup[], pathname: string): NavGroup | null {
+  let best: NavGroup | null = null;
+  let bestLength = -1;
+
+  for (const group of groups) {
+    for (const item of group.items) {
+      const matches = pathname === item.path || pathname.startsWith(`${item.path}/`);
+      if (matches && item.path.length > bestLength) {
+        bestLength = item.path.length;
+        best = group;
+      }
+    }
+  }
+
+  return best;
+}
 
 /**
  * Нижняя навигация по роли (план §8.4): ровно 4 вкладки на роль.

@@ -161,7 +161,7 @@ export interface Company {
  * приходят `companyId` (строка) + `firstName`/`lastName` + вложенный
  * `company {id,name,status}` (P1-фикс бэкенда — теперь company отдаётся в обоих ответах).
  * `company` и `companyId` оставлены опциональными для защиты от старых/частичных ответов.
- * Имя компании показываем в шапке рядом с брендом «Distributor».
+ * Имя компании показываем в меню профиля (иконка пользователя в шапке).
  */
 export interface AdminUser {
   id: string;

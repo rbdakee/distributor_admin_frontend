@@ -56,7 +56,7 @@ export function ResetPasswordPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <div className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-sm">
         <div className="mb-6 text-center">
-          <h1 className="text-2xl font-bold tracking-tight text-primary">Distributor</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-primary">Trivo Admin</h1>
           <p className="mt-1 text-sm text-muted-foreground">Сброс пароля</p>
         </div>
 

@@ -1,8 +1,8 @@
-# Admin Web (Distributor) — фронтенд офисного кабинета дистрибьютора
+# Trivo Admin — фронтенд офисного кабинета дистрибьютора
 
 Production-ready SPA на **Vite + React 18 + TypeScript (strict)**, покрывающая экраны **A1–A29**
 и живой контур `/api/v1/admin/*`. **Mobile-first**, полный паритет всех экранов на телефоне (360px → 1440+).
-Бренд продукта — **«Distributor»**; имя компании приходит с бэкенда (`user.company.name`). Локаль `ru`, валюта `₸`.
+Бренд продукта — **«Trivo Admin»**; имя компании приходит с бэкенда (`user.company.name`). Локаль `ru`, валюта `₸`.
 
 > Это результат **сессии S1 «Фундамент»** (см. [CLAUDE_SESSIONS.md](CLAUDE_SESSIONS.md), [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)).
 > Каркас, дизайн-система, API-слой, auth, общие компоненты, меню и роуты-заглушки готовы.

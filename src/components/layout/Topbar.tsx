@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Boxes, Check, LogOut, Menu, Moon, Palette, Search, User } from 'lucide-react';
+import { Boxes, Building2, LogOut, Menu, Moon, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import {
   DropdownMenu,
@@ -10,7 +9,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuGroup,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { useAuthStore } from '@/features/auth/store';
@@ -18,6 +16,7 @@ import { useLogout } from '@/features/auth/useLogout';
 import { displayName } from '@/features/auth/user-display';
 import { useTheme } from '@/lib/theme';
 import { cn } from '@/lib/cn';
+import { SubNav } from './SubNav';
 
 /** Реактивный признак онлайна по `navigator.onLine` + событиям `online`/`offline`. */
 function useOnlineStatus(): boolean {
@@ -45,58 +44,47 @@ interface TopbarProps {
 }
 
 /**
- * Верхняя панель приложения (план §8.3): бренд «Distributor» + компания,
- * глобальный поиск-заглушка, индикатор соединения, меню профиля
- * (темы, тёмный режим, выход). На <lg слева — гамбургер (`onMenu`).
+ * Верхняя панель приложения (план §8.3), идёт во всю ширину над сайдбаром.
+ *
+ * Слева — зона бренда шириной ровно со свёрнутый рейл (4rem), чтобы левые края
+ * шапки и сайдбара совпадали, а второй уровень начинался точно от границы рейла.
+ * Дальше `SubNav` (раздел + его пункты, на месте бывшего глобального поиска),
+ * справа — индикатор соединения и меню профиля (компания, тёмный режим, выход).
+ * На <lg слева добавляется гамбургер (`onMenu`), и там же бренд идёт с подписью.
  */
 export function Topbar({ onMenu }: TopbarProps) {
   const user = useAuthStore((s) => s.user);
   const logoutMutation = useLogout();
-  const { theme, setTheme, dark, toggleDark, themes } = useTheme();
+  const { dark, toggleDark } = useTheme();
   const online = useOnlineStatus();
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur sm:px-4">
-      {/* Гамбургер — только на <lg */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="lg:hidden"
-        aria-label="Открыть меню"
-        onClick={onMenu}
-      >
-        <Menu />
-      </Button>
+    <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/95 pr-3 backdrop-blur sm:pr-4">
+      {/* Зона бренда: на ≥lg сжата до ширины свёрнутого рейла — остаётся только знак,
+          подпись «Trivo Admin» там даёт заголовок вкладки. Компанию показывает
+          меню профиля. */}
+      <div className="flex shrink-0 items-center gap-3 pl-3 sm:pl-4 lg:w-16 lg:justify-center lg:pl-0">
+        {/* Гамбургер — только на <lg */}
+        <Button
+          variant="ghost"
+          size="icon"
+          className="-ml-1 lg:hidden"
+          aria-label="Открыть меню"
+          onClick={onMenu}
+        >
+          <Menu />
+        </Button>
 
-      {/* Бренд + компания (компания — на ≥sm) */}
-      <div className="flex min-w-0 items-center gap-2">
-        <Boxes className="size-5 shrink-0 text-primary lg:hidden" aria-hidden />
-        <span className="text-sm font-semibold lg:hidden">Distributor</span>
-        {user?.company?.name && (
-          <span className="hidden min-w-0 truncate text-sm text-muted-foreground sm:inline">
-            <span className="lg:hidden"> · </span>
-            {user.company.name}
-          </span>
-        )}
+        <Boxes className="size-5 shrink-0 text-primary" aria-hidden />
+        <span className="truncate text-sm font-semibold lg:hidden">Trivo Admin</span>
       </div>
 
-      {/* Глобальный поиск — заглушка, прячется на узких */}
-      <div className="mx-2 hidden max-w-sm flex-1 md:block">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            disabled
-            placeholder="Поиск… (скоро)"
-            aria-label="Глобальный поиск (скоро)"
-            className="h-9 pl-9"
-          />
-        </div>
-      </div>
+      {/* Раздел и его пункты — на месте бывшего поиска. На <md шапка для них
+          слишком узкая: там второй уровень даёт MoreMenuSheet. */}
+      <SubNav className="ml-2 hidden flex-1 md:flex lg:ml-0" />
 
-      <div className="flex flex-1 items-center justify-end gap-1 md:flex-none">
+      {/* ml-auto держит блок справа и когда подменю не отрисовалось */}
+      <div className="ml-auto flex shrink-0 items-center justify-end gap-1">
         {/* Индикатор соединения */}
         <TooltipProvider>
           <Tooltip>
@@ -108,10 +96,7 @@ export function Topbar({ onMenu }: TopbarProps) {
               >
                 <span
                   aria-hidden
-                  className={cn(
-                    'size-2.5 rounded-full',
-                    online ? 'bg-success' : 'bg-destructive',
-                  )}
+                  className={cn('size-2.5 rounded-full', online ? 'bg-success' : 'bg-destructive')}
                 />
               </span>
             </TooltipTrigger>
@@ -134,32 +119,20 @@ export function Topbar({ onMenu }: TopbarProps) {
                   <span className="truncate text-xs font-normal text-muted-foreground">
                     {user.email}
                   </span>
+                  {/* Компания переехала сюда из хедера — тенант виден по клику на профиль */}
+                  {user.company?.name && (
+                    <span className="mt-1 flex items-center gap-1.5 text-xs font-normal text-muted-foreground">
+                      <Building2 className="size-3.5 shrink-0" aria-hidden />
+                      <span className="truncate">{user.company.name}</span>
+                    </span>
+                  )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
               </>
             )}
 
-            {/* Выбор палитры */}
-            <DropdownMenuLabel className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              <Palette className="size-4" aria-hidden />
-              Тема
-            </DropdownMenuLabel>
-            <DropdownMenuGroup>
-              {themes.map((t) => (
-                <DropdownMenuItem
-                  key={t.id}
-                  onSelect={() => setTheme(t.id)}
-                  aria-current={theme === t.id ? 'true' : undefined}
-                >
-                  <Check className={cn('size-4', theme === t.id ? 'opacity-100' : 'opacity-0')} aria-hidden />
-                  <span>{t.label}</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
-
-            <DropdownMenuSeparator />
-
-            {/* Тёмный режим — переключатель внутри пункта (не закрываем меню) */}
+            {/* Тёмный режим — переключатель внутри пункта (не закрываем меню).
+                Выбора палитры здесь нет: она зафиксирована (`ACTIVE_THEME`). */}
             <DropdownMenuItem
               onSelect={(e) => {
                 e.preventDefault();

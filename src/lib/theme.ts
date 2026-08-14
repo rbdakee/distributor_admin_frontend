@@ -1,12 +1,13 @@
 /**
  * Управление темами Admin Web (план §8.1).
  *
- * Палитра задаётся атрибутом `data-theme` на `<html>` (брендовые токены
- * `primary`/`accent`/`ring` переопределяются в `index.css` через `[data-theme="…"]`),
- * тёмный режим — классом `dark` на `<html>` (`darkMode: ['class']` в Tailwind).
+ * Палитра зафиксирована на `ACTIVE_THEME` и задаётся атрибутом `data-theme` на
+ * `<html>` (брендовые токены `primary`/`accent`/`ring` переопределяются в
+ * `index.css` через `[data-theme="…"]`). Пользователю настраивается только
+ * тёмный режим — класс `dark` на `<html>` (`darkMode: ['class']` в Tailwind).
  * Статусные токены (`success`/`warning`/`destructive`/`info`) — общие для всех тем.
  *
- * Выбор пользователя персистится отдельным zustand-стором (`admin-theme`),
+ * Выбор тёмного режима персистится отдельным zustand-стором (`admin-theme`),
  * независимо от auth-сессии.
  */
 
@@ -14,30 +15,20 @@ import { createElement, Fragment, useEffect, type ReactElement, type ReactNode }
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-/** Идентификаторы доступных палитр (план §8.1). */
+/** Идентификаторы палитр, для которых в `index.css` есть блок `[data-theme]`. */
 export type ThemeName = 'emerald' | 'indigo' | 'slate' | 'blue';
 
-/** Описание палитры для переключателя тем (Topbar/меню профиля). */
-export interface ThemeOption {
-  id: ThemeName;
-  label: string;
-}
-
-/** Список палитр в порядке отображения. Добавить тему = один пункт здесь + блок `[data-theme]` в `index.css`. */
-export const THEMES: ThemeOption[] = [
-  { id: 'emerald', label: 'Изумруд' },
-  { id: 'indigo', label: 'Индиго' },
-  { id: 'slate', label: 'Графит' },
-  { id: 'blue', label: 'Синий' },
-];
+/**
+ * Единственная активная палитра продукта. Выбор палитры из UI убран (решение
+ * 2026-08-14): пользователю остался только тумблер светлая/тёмная. Остальные
+ * блоки `[data-theme]` в `index.css` сохранены — сменить бренд-цвет можно здесь.
+ */
+export const ACTIVE_THEME: ThemeName = 'blue';
 
 interface ThemeState {
-  /** Текущая палитра (дефолт — emerald). */
-  theme: ThemeName;
   /** Включён ли тёмный режим (дефолт — false). */
   dark: boolean;
 
-  setTheme: (theme: ThemeName) => void;
   setDark: (dark: boolean) => void;
   toggleDark: () => void;
 }
@@ -49,17 +40,16 @@ interface ThemeState {
 export const useThemeStore = create<ThemeState>()(
   persist(
     (set) => ({
-      theme: 'emerald',
       dark: false,
 
-      setTheme: (theme) => set({ theme }),
       setDark: (dark) => set({ dark }),
       toggleDark: () => set((prev) => ({ dark: !prev.dark })),
     }),
     {
       name: 'admin-theme',
-      // Персистим только значения, не методы.
-      partialize: (s) => ({ theme: s.theme, dark: s.dark }),
+      // Персистим только значения, не методы. Ключ `theme` из старых сессий
+      // просто игнорируется — палитра больше не пользовательский выбор.
+      partialize: (s) => ({ dark: s.dark }),
     },
   ),
 );
@@ -70,13 +60,12 @@ export const useThemeStore = create<ThemeState>()(
  * Сам по себе разметку не добавляет — возвращает детей как есть.
  */
 export function ThemeProvider({ children }: { children: ReactNode }): ReactElement {
-  const theme = useThemeStore((s) => s.theme);
   const dark = useThemeStore((s) => s.dark);
 
-  // Палитра → data-theme на <html>.
+  // Палитра фиксирована: ставим её один раз, перекрывая значение из старого localStorage.
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    document.documentElement.dataset.theme = ACTIVE_THEME;
+  }, []);
 
   // Тёмный режим → класс dark на <html>.
   useEffect(() => {
@@ -87,23 +76,18 @@ export function ThemeProvider({ children }: { children: ReactNode }): ReactEleme
   return createElement(Fragment, null, children);
 }
 
-/** Результат `useTheme()` — состояние темы + управление + список палитр. */
+/** Результат `useTheme()` — только светлый/тёмный режим: палитра не настраивается. */
 export interface UseThemeResult {
-  theme: ThemeName;
-  setTheme: (theme: ThemeName) => void;
   dark: boolean;
   toggleDark: () => void;
   setDark: (dark: boolean) => void;
-  themes: ThemeOption[];
 }
 
-/** Хук доступа к теме для UI (переключатель в Topbar/меню профиля). */
+/** Хук доступа к теме для UI (тумблер тёмной темы в меню профиля). */
 export function useTheme(): UseThemeResult {
-  const theme = useThemeStore((s) => s.theme);
-  const setTheme = useThemeStore((s) => s.setTheme);
   const dark = useThemeStore((s) => s.dark);
   const toggleDark = useThemeStore((s) => s.toggleDark);
   const setDark = useThemeStore((s) => s.setDark);
 
-  return { theme, setTheme, dark, toggleDark, setDark, themes: THEMES };
+  return { dark, toggleDark, setDark };
 }
