@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Minus, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
@@ -26,10 +26,39 @@ interface DocumentCorrectDialogProps {
   doc: DocumentDetail;
 }
 
-type Registry = 'receivable' | 'van' | 'cash';
+type Registry = 'receivable' | 'van' | 'cash' | 'company_cash';
 type Sign = '+' | '-';
 
 const REASON_MIN = 3;
+
+const REGISTRY_LABELS: Record<Registry, string> = {
+  receivable: 'Дебиторка',
+  van: 'Товар у ТП',
+  cash: 'Наличные у ТП',
+  company_cash: 'Касса компании',
+};
+
+/**
+ * Какие реестры допустимы для этого документа. Зеркало гарда бэкенда
+ * (`documents-correction.service.ts` → `allowedRegistries`, admin §6 + D68/D27b):
+ * набор задаёт САМ документ, пользователь его не выбирает.
+ *
+ * - `sale`/`delivery`/`return` → товар у ТП + дебиторка (денежного реестра у них нет);
+ * - `cash_handout` → только наличные ТП;
+ * - `payment` → дебиторка + денежный реестр ПО СПОСОБУ ОПЛАТЫ: наличная оплата двигает
+ *   счёт ТП, kaspi-оплата — кассу компании (в неё деньги и упали, минуя торгпреда).
+ *
+ * ⚠ Способ оплаты не пришёл (историческая/битая строка) — денежной половины НЕТ вовсе,
+ * остаётся одна дебиторка. Угадывать нельзя: ошибка бьёт по чужому балансу, и бэкенд
+ * такую пару всё равно отвергает `422 VALIDATION`.
+ */
+function allowedRegistries(docType: string, paymentMethod?: string | null): Registry[] {
+  if (docType === 'cash_handout') return ['cash'];
+  if (docType !== 'payment') return ['receivable', 'van'];
+  if (paymentMethod === 'kaspi') return ['receivable', 'company_cash'];
+  if (paymentMethod === 'cash') return ['receivable', 'cash'];
+  return ['receivable'];
+}
 
 /** Строит ЗНАКОВУЮ minor-строку из знака и модуля (модуль — уже minor-строка ≥0). */
 function toSignedMinor(sign: Sign, magnitudeMinor: string): string {
@@ -51,7 +80,8 @@ function isPositiveMinor(minor: string): boolean {
 
 /**
  * Диалог корректировки документа (A14, POST /documents/:id/correct). ОПАСНОЕ, admin only.
- * Реестр: receivable / van / cash. Знаковая дельта = переключатель +/− × MoneyInput.
+ * Реестр: receivable / van / cash / company_cash — набор зависит от документа
+ * (см. {@link allowedRegistries}). Знаковая дельта = переключатель +/− × MoneyInput.
  * productId обязателен только при registry='van' (из позиций документа).
  * Основание обязательно (иначе 422 REASON_REQUIRED).
  */
@@ -66,16 +96,23 @@ export function DocumentCorrectDialog({ open, onOpenChange, doc }: DocumentCorre
   const correct = useCorrectDocument();
   const loading = correct.isPending;
 
+  const registryOptions = useMemo(
+    () => allowedRegistries(doc.docType, doc.paymentMethod),
+    [doc.docType, doc.paymentMethod],
+  );
+
   useEffect(() => {
     if (open) {
-      setRegistry('receivable');
+      /* Стартуем с первого ДОПУСТИМОГО реестра: у `cash_handout` дебиторки в наборе нет,
+         и жёсткий `receivable` оставил бы Select со значением вне списка опций. */
+      setRegistry(registryOptions[0]);
       setProductId('');
       setSign('+');
       setMagnitude('0');
       setReason('');
       setTouched(false);
     }
-  }, [open]);
+  }, [open, registryOptions]);
 
   /* Сбрасываем выбор товара при смене реестра. */
   useEffect(() => {
@@ -88,6 +125,16 @@ export function DocumentCorrectDialog({ open, onOpenChange, doc }: DocumentCorre
 
   const productRequired = registry === 'van';
   const productOk = !productRequired || Boolean(productId);
+
+  /* Оплата: денежный реестр продиктован способом оплаты — говорим это словами. */
+  const registryHint =
+    doc.docType !== 'payment'
+      ? undefined
+      : doc.paymentMethod === 'kaspi'
+        ? 'Оплата через Kaspi — деньги пришли сразу в кассу компании, счёта ТП она не касалась.'
+        : doc.paymentMethod === 'cash'
+          ? 'Наличная оплата — деньги у торгпреда, касса компании их получит инкассацией.'
+          : 'Способ оплаты в документе не указан — поправить можно только дебиторку: угадывать, куда легли деньги, нельзя.';
 
   const amountError =
     touched && !amountPositive ? 'Введите сумму больше нуля' : undefined;
@@ -167,11 +214,14 @@ export function DocumentCorrectDialog({ open, onOpenChange, doc }: DocumentCorre
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="receivable">Дебиторка</SelectItem>
-              <SelectItem value="van">Товар у ТП</SelectItem>
-              <SelectItem value="cash">Наличные</SelectItem>
+              {registryOptions.map((r) => (
+                <SelectItem key={r} value={r}>
+                  {REGISTRY_LABELS[r]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
+          {registryHint && <p className="text-sm text-muted-foreground">{registryHint}</p>}
         </div>
 
         {/* Товар — только при registry='van' */}

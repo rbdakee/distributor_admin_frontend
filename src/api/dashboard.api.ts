@@ -68,7 +68,14 @@ export interface DashboardVanGoods {
  * Опционально: до промоута бэка Wave 14 поля в ответе ещё нет.
  */
 export interface DashboardCashDesk {
+  /** Остаток НАЛИЧНОГО кармана (= `byKind.cash.balanceMinor` в A30). */
   balanceMinor: string;
+  /**
+   * Остаток безналичного кармана (Wave 19). Опционален, пока Wave 19 не раскатан —
+   * до промоута виджет показывает только наличные.
+   */
+  noncashBalanceMinor?: string;
+  /** С Wave 19 — OR по обоим карманам: `true`, если разъехался хотя бы один. */
   reconMismatch: boolean;
 }
 

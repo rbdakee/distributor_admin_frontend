@@ -234,11 +234,16 @@ export function DashboardPage() {
                 icon={Landmark}
                 value={formatMinorToTenge(data.cashDesk.balanceMinor)}
                 hint={
-                  data.cashDesk.reconMismatch ? (
-                    <span className="font-medium text-destructive">расхождение в сверке</span>
-                  ) : (
-                    'сверка сходится'
-                  )
+                  <span>
+                    {/* Крупно — наличные; безнал (Wave 19) второй цифрой рядом. */}
+                    Безнал {formatMinorToTenge(data.cashDesk.noncashBalanceMinor ?? '0')}
+                    {data.cashDesk.reconMismatch && (
+                      <span className="font-medium text-destructive">
+                        {' '}
+                        · расхождение в сверке
+                      </span>
+                    )}
+                  </span>
                 }
                 alert={data.cashDesk.reconMismatch}
                 onClick={() => navigate('/cash-desk')}

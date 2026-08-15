@@ -26,7 +26,7 @@ import type { CashRefundListItem, CashRefundsListParams } from '@/api/cashRefund
 import type { CashRefundStatus } from '@/api/types';
 import { formatMinorToTenge } from '@/lib/money';
 import { formatDateTime } from '@/lib/date';
-import { toastApiError } from '@/lib/errors';
+import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, isAdmin } from '@/lib/scope';
 import { refLabel } from '@/lib/ref';
 import { useAuthStore } from '@/features/auth/store';
@@ -102,6 +102,17 @@ export function CashRefundsPage() {
       setFulfillReason('');
       setMethod('remote');
     } catch (err) {
+      /* Wave 19: нехватка денег бьёт по КАРМАНУ — с этого релиза и на переводе тоже.
+         Транзакция откатывается целиком: запрос остаётся in_progress, долг не меняется. */
+      const apiErr = parseApiError(err);
+      if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_CASH_DESK') {
+        toast.error(
+          method === 'cash'
+            ? 'В наличном кармане кассы недостаточно денег — возврат не проведён'
+            : 'В безналичном кармане кассы недостаточно денег — возврат не проведён',
+        );
+        return;
+      }
       toastApiError(err);
     }
   }
@@ -338,12 +349,12 @@ export function CashRefundsPage() {
                 ))}
               </SelectContent>
             </Select>
-            {/* Wave 14: наличный возврат — это выдача ИЗ КАССЫ КОМПАНИИ (движение refund_out),
-                перевод идёт мимо неё. Разница неочевидна из названий способов. */}
+            {/* Wave 19: кассу компании уменьшают ОБА способа, но разные её карманы —
+                наличный возврат берёт наличные, перевод берёт безнал (раньше не трогал кассу). */}
             <p className="text-sm text-muted-foreground">
               {method === 'cash'
-                ? 'Наличными — деньги выдаются из кассы компании, её баланс уменьшится.'
-                : 'Переводом — касса компании не затрагивается.'}
+                ? 'Наличными — деньги выдаются из наличного кармана кассы компании.'
+                : 'Переводом — деньги списываются с безналичного кармана кассы компании.'}
             </p>
           </div>
           <div className="space-y-1.5">

@@ -1,9 +1,14 @@
 import { http, HttpResponse, delay, type RequestHandler } from 'msw';
-import type { CashDeskMovement, CashDeskReconciliation } from '@/api/cashDesk.api';
+import type {
+  CashDeskKind,
+  CashDeskKindReconciliation,
+  CashDeskMovement,
+  CashDeskReconciliation,
+} from '@/api/cashDesk.api';
 import { paginate } from '../data/paginate';
 
 /**
- * MSW-хендлеры домена A30 «Касса компании» (Wave 14, ADR D55).
+ * MSW-хендлеры домена A30 «Касса компании» (Wave 14, ADR D55 + Wave 19, ADR D68).
  *
  * ⚠ В браузерном (dev) наборе НЕ используются: раздел работает с живого бэка с 2026-08-07.
  * Фикстуры оставлены в общем наборе `handlers` для node-окружения (vitest/jsdom) —
@@ -12,6 +17,9 @@ import { paginate } from '../data/paginate';
  * Мок держит состояние в памяти: мутации реально двигают баланс и дописывают движения.
  * Сверка считается ЧЕСТНО (`actual` = сумма дельт), поэтому `mismatch` здесь всегда `'0'` —
  * тревожную ветку мок не воспроизводит.
+ *
+ * ⚠ Wave 19: у кассы два кармана (`kind`). Баланс, сверка и запрет минуса — по карману;
+ * `kind` в теле мутаций обязателен (без него `422 VALIDATION`, как на бэке).
  */
 
 const A = '/api/v1/admin';
@@ -26,7 +34,21 @@ const nextId = () => `cd-${seq++}`;
 /** Лента движений, новые сверху (порядок поддерживается вставкой в начало). */
 const movements: CashDeskMovement[] = [
   {
+    id: 'cd-6',
+    kind: 'noncash',
+    type: 'payment_in',
+    at: '2026-08-06T17:20:00.000Z',
+    amountMinor: '900000',
+    deltaMinor: '900000',
+    reason: null,
+    actor: null,
+    salesRep: null,
+    docType: 'payment',
+    docId: 'doc-pay-31',
+  },
+  {
     id: 'cd-5',
+    kind: 'cash',
     type: 'correction',
     at: '2026-08-06T16:40:00.000Z',
     amountMinor: '50000',
@@ -39,6 +61,7 @@ const movements: CashDeskMovement[] = [
   },
   {
     id: 'cd-4',
+    kind: 'cash',
     type: 'refund_out',
     at: '2026-08-06T15:10:00.000Z',
     amountMinor: '350000',
@@ -51,6 +74,7 @@ const movements: CashDeskMovement[] = [
   },
   {
     id: 'cd-3',
+    kind: 'cash',
     type: 'expense',
     at: '2026-08-06T13:25:00.000Z',
     amountMinor: '2000000',
@@ -63,6 +87,7 @@ const movements: CashDeskMovement[] = [
   },
   {
     id: 'cd-2',
+    kind: 'cash',
     type: 'income',
     at: '2026-08-06T11:05:00.000Z',
     amountMinor: '5000000',
@@ -75,6 +100,7 @@ const movements: CashDeskMovement[] = [
   },
   {
     id: 'cd-1',
+    kind: 'cash',
     type: 'collection',
     at: '2026-08-06T10:00:00.000Z',
     amountMinor: '1000000',
@@ -87,6 +113,7 @@ const movements: CashDeskMovement[] = [
   },
   {
     id: 'cd-0',
+    kind: 'cash',
     type: 'collection',
     at: '2026-08-05T18:30:00.000Z',
     amountMinor: '740000',
@@ -99,29 +126,45 @@ const movements: CashDeskMovement[] = [
   },
 ];
 
-/** Сумма величин по типу движения (minor-строка). */
-function sumAmount(type: CashDeskMovement['type']): string {
-  return movements
+/** Движения одного кармана (движения без `kind` считаем наличными — данные до Wave 19). */
+function ofKind(kind: CashDeskKind): CashDeskMovement[] {
+  return movements.filter((m) => (m.kind ?? 'cash') === kind);
+}
+
+/** Сумма величин по типу движения внутри кармана (minor-строка). */
+function sumAmount(rows: CashDeskMovement[], type: CashDeskMovement['type']): string {
+  return rows
     .filter((m) => m.type === type)
     .reduce((acc, m) => acc + BigInt(m.amountMinor), 0n)
     .toString();
 }
 
-/** Сверка: `expected` = сумма знаковых дельт, `actual` = баланс, `mismatch` = разница. */
-function reconciliation(): CashDeskReconciliation {
-  const expected = movements.reduce((acc, m) => acc + BigInt(m.deltaMinor), 0n);
+/** Сверка кармана: `expected` = сумма знаковых дельт, `actual` = баланс. */
+function kindReconciliation(kind: CashDeskKind): CashDeskKindReconciliation {
+  const rows = ofKind(kind);
+  const expected = rows.reduce((acc, m) => acc + BigInt(m.deltaMinor), 0n);
   const actual = expected; // мок не эмулирует дрейф баланса
   return {
     balanceMinor: actual.toString(),
     byType: {
-      collection: sumAmount('collection'),
-      income: sumAmount('income'),
-      expense: sumAmount('expense'),
-      refundOut: sumAmount('refund_out'),
+      collection: sumAmount(rows, 'collection'),
+      income: sumAmount(rows, 'income'),
+      expense: sumAmount(rows, 'expense'),
+      refundOut: sumAmount(rows, 'refund_out'),
+      paymentIn: sumAmount(rows, 'payment_in'),
     },
     expected: expected.toString(),
     actual: actual.toString(),
     mismatch: (expected - actual).toString(),
+  };
+}
+
+/** Ответ ручек: верхний уровень = наличный карман, плюс разрез `byKind`. */
+function reconciliation(): CashDeskReconciliation {
+  const cash = kindReconciliation('cash');
+  return {
+    ...cash,
+    byKind: { cash, noncash: kindReconciliation('noncash') },
   };
 }
 
@@ -130,10 +173,17 @@ function unprocessable(code: string, message: string) {
   return HttpResponse.json({ status: 422, code, message }, { status: 422 });
 }
 
-/** Разбирает тело мутации, отсекая пустую причину и кривую сумму. */
-function readBody(raw: unknown): { amount?: string; delta?: string; reason: string } {
+/** Разбирает тело мутации: `kind` обязателен, причина и сумма — как раньше. */
+function readBody(raw: unknown): {
+  kind?: CashDeskKind;
+  amount?: string;
+  delta?: string;
+  reason: string;
+} {
   const body = (raw ?? {}) as Record<string, unknown>;
+  const kind = body.kind === 'cash' || body.kind === 'noncash' ? body.kind : undefined;
   return {
+    kind,
     amount: typeof body.amountMinor === 'string' ? body.amountMinor : undefined,
     delta: typeof body.deltaMinor === 'string' ? body.deltaMinor : undefined,
     reason: typeof body.reason === 'string' ? body.reason : '',
@@ -145,6 +195,7 @@ function readBody(raw: unknown): { amount?: string; delta?: string; reason: stri
  * есть индексная сигнатура, из-за которой `Omit` схлопывает известные ключи.
  */
 interface NewMovement {
+  kind: CashDeskKind;
   type: CashDeskMovement['type'];
   amountMinor: string;
   deltaMinor: string;
@@ -167,15 +218,18 @@ export const cashDeskHandlers: RequestHandler[] = [
     return HttpResponse.json(reconciliation());
   }),
 
-  // GET /cash-desk/movements — лента: фильтры type/dateFrom/dateTo + пагинация.
+  // GET /cash-desk/movements — лента: фильтры kind/type/dateFrom/dateTo + пагинация.
+  // Без `kind` лента идёт поперёк обоих карманов.
   http.get(`${A}/cash-desk/movements`, async ({ request }) => {
     await delay(250);
     const url = new URL(request.url);
+    const kind = url.searchParams.get('kind');
     const type = url.searchParams.get('type');
     const dateFrom = url.searchParams.get('dateFrom');
     const dateTo = url.searchParams.get('dateTo');
 
     let rows = movements.slice();
+    if (kind) rows = rows.filter((m) => (m.kind ?? 'cash') === kind);
     if (type) rows = rows.filter((m) => m.type === type);
     // `dateTo` включает весь указанный день (D59) — сравниваем по префиксу даты.
     if (dateFrom) rows = rows.filter((m) => m.at.slice(0, 10) >= dateFrom);
@@ -184,13 +238,15 @@ export const cashDeskHandlers: RequestHandler[] = [
     return HttpResponse.json(paginate(rows, url));
   }),
 
-  // POST /cash-desk/income — ручное внесение.
+  // POST /cash-desk/income — ручное внесение в выбранный карман.
   http.post(`${A}/cash-desk/income`, async ({ request }) => {
     await delay(300);
-    const { amount, reason } = readBody(await request.json());
+    const { kind, amount, reason } = readBody(await request.json());
+    if (!kind) return unprocessable('VALIDATION', 'Укажите вид денег');
     if (!amount || BigInt(amount) <= 0n) return unprocessable('VALIDATION', 'Сумма должна быть больше нуля');
     if (!reason.trim()) return unprocessable('REASON_REQUIRED', 'Укажите основание');
     push({
+      kind,
       type: 'income',
       amountMinor: amount,
       deltaMinor: amount,
@@ -203,17 +259,20 @@ export const cashDeskHandlers: RequestHandler[] = [
     return HttpResponse.json(reconciliation());
   }),
 
-  // POST /cash-desk/expense — ручной расход. В минус касса не уходит.
+  // POST /cash-desk/expense — ручной расход. В минус не уходит НИ ОДИН карман,
+  // и остаток соседнего кармана нехватку не покрывает.
   http.post(`${A}/cash-desk/expense`, async ({ request }) => {
     await delay(300);
-    const { amount, reason } = readBody(await request.json());
+    const { kind, amount, reason } = readBody(await request.json());
+    if (!kind) return unprocessable('VALIDATION', 'Укажите вид денег');
     if (!amount || BigInt(amount) <= 0n) return unprocessable('VALIDATION', 'Сумма должна быть больше нуля');
     // Приоритет ошибок как на бэке: сначала нехватка денег, потом причина.
-    if (BigInt(amount) > BigInt(reconciliation().balanceMinor)) {
+    if (BigInt(amount) > BigInt(kindReconciliation(kind).balanceMinor)) {
       return unprocessable('INSUFFICIENT_CASH_DESK', 'В кассе недостаточно денег');
     }
     if (!reason.trim()) return unprocessable('REASON_REQUIRED', 'Укажите основание');
     push({
+      kind,
       type: 'expense',
       amountMinor: amount,
       deltaMinor: `-${amount}`,
@@ -226,20 +285,22 @@ export const cashDeskHandlers: RequestHandler[] = [
     return HttpResponse.json(reconciliation());
   }),
 
-  // POST /cash-desk/correct — знаковая дельта, НЕ ноль (D58).
+  // POST /cash-desk/correct — знаковая дельта, НЕ ноль (D58), в выбранном кармане.
   http.post(`${A}/cash-desk/correct`, async ({ request }) => {
     await delay(300);
-    const { delta, reason } = readBody(await request.json());
+    const { kind, delta, reason } = readBody(await request.json());
+    if (!kind) return unprocessable('VALIDATION', 'Укажите вид денег');
     if (!delta || !/^[+-]?\d+$/.test(delta.trim())) {
       return unprocessable('VALIDATION', 'Некорректная дельта');
     }
     const value = BigInt(delta);
     if (value === 0n) return unprocessable('VALIDATION', 'Нулевая дельта недопустима');
-    if (BigInt(reconciliation().balanceMinor) + value < 0n) {
+    if (BigInt(kindReconciliation(kind).balanceMinor) + value < 0n) {
       return unprocessable('INSUFFICIENT_CASH_DESK', 'Касса не может уйти в минус');
     }
     if (!reason.trim()) return unprocessable('REASON_REQUIRED', 'Укажите основание');
     push({
+      kind,
       type: 'correction',
       amountMinor: (value < 0n ? -value : value).toString(),
       deltaMinor: value.toString(),

@@ -10,13 +10,15 @@ import { MoneyInput } from '@/components/form/MoneyInput';
 import { formatMinorToTenge, isPositiveMinor, parseMinor } from '@/lib/money';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import { cn } from '@/lib/cn';
+import type { CashDeskKind } from '@/api/cashDesk.api';
 import { useCashDeskCorrect } from '../queries';
+import { CashKindPicker } from './CashKindPicker';
 
 interface CorrectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Текущий баланс кассы — для подсказки и предупреждения о выходе в минус. */
-  balanceMinor: string;
+  /** Остатки по карманам — для подсказки и предупреждения о выходе в минус. */
+  balances: Record<CashDeskKind, string>;
 }
 
 type Sign = '+' | '-';
@@ -28,9 +30,12 @@ const REASON_MIN = 3;
  *
  * ⚠ Нулевая дельта отвергается бэкендом (`422 VALIDATION`, ADR D58) — «ничего не менять»
  * больше не работает, поэтому модуль обязателен строго > 0 ещё до отправки.
- * Основание обязательно; результат ниже нуля → 422 INSUFFICIENT_CASH_DESK.
+ * Основание обязательно; результат ниже нуля в ВЫБРАННОМ кармане → 422 INSUFFICIENT_CASH_DESK.
+ *
+ * ⚠ `kind` (Wave 19) обязателен и без предвыбора — см. {@link CashKindPicker}.
  */
-export function CorrectDialog({ open, onOpenChange, balanceMinor }: CorrectDialogProps) {
+export function CorrectDialog({ open, onOpenChange, balances }: CorrectDialogProps) {
+  const [cashKind, setCashKind] = useState<CashDeskKind | null>(null);
   const [sign, setSign] = useState<Sign>('+');
   const [magnitude, setMagnitude] = useState('0');
   const [reason, setReason] = useState('');
@@ -41,6 +46,7 @@ export function CorrectDialog({ open, onOpenChange, balanceMinor }: CorrectDialo
 
   useEffect(() => {
     if (open) {
+      setCashKind(null);
       setSign('+');
       setMagnitude('0');
       setReason('');
@@ -51,6 +57,7 @@ export function CorrectDialog({ open, onOpenChange, balanceMinor }: CorrectDialo
   const trimmedReason = reason.trim();
   const magnitudeOk = isPositiveMinor(magnitude);
   const amountError = touched && !magnitudeOk ? 'Введите сумму больше нуля' : undefined;
+  const kindError = touched && !cashKind ? 'Выберите вид денег' : undefined;
   const reasonError =
     touched && trimmedReason.length < REASON_MIN
       ? trimmedReason.length === 0
@@ -60,23 +67,30 @@ export function CorrectDialog({ open, onOpenChange, balanceMinor }: CorrectDialo
 
   const deltaMinor = sign === '-' ? `-${magnitude}` : magnitude;
   const overdraft =
-    sign === '-' && magnitudeOk && parseMinor(magnitude) > parseMinor(balanceMinor);
+    sign === '-' &&
+    magnitudeOk &&
+    Boolean(cashKind) &&
+    parseMinor(magnitude) > parseMinor(balances[cashKind as CashDeskKind]);
 
   function handleConfirm() {
     if (loading) return;
-    if (!magnitudeOk || trimmedReason.length < REASON_MIN) {
+    if (!cashKind || !magnitudeOk || trimmedReason.length < REASON_MIN) {
       setTouched(true);
       return;
     }
     void (async () => {
       try {
-        await correct.mutateAsync({ deltaMinor, reason: trimmedReason });
+        await correct.mutateAsync({ kind: cashKind, deltaMinor, reason: trimmedReason });
         toast.success('Корректировка применена');
         onOpenChange(false);
       } catch (err) {
         const apiErr = parseApiError(err);
         if (apiErr.status === 422 && apiErr.code === 'INSUFFICIENT_CASH_DESK') {
-          toast.error('Результат уводит кассу ниже нуля — уменьшите сумму');
+          toast.error(
+            cashKind === 'noncash'
+              ? 'Результат уводит безналичный карман ниже нуля — уменьшите сумму'
+              : 'Результат уводит наличный карман ниже нуля — уменьшите сумму',
+          );
           return;
         }
         if (apiErr.status === 422 && apiErr.code === 'REASON_REQUIRED') {
@@ -108,12 +122,13 @@ export function CorrectDialog({ open, onOpenChange, balanceMinor }: CorrectDialo
       }
     >
       <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          В кассе сейчас:{' '}
-          <span className="font-medium tabular-nums text-foreground">
-            {formatMinorToTenge(balanceMinor)}
-          </span>
-        </p>
+        <CashKindPicker
+          value={cashKind}
+          onChange={setCashKind}
+          balances={balances}
+          disabled={loading}
+          error={kindError}
+        />
 
         <div className="space-y-1.5">
           <Label>Направление</Label>

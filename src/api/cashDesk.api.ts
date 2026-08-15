@@ -6,18 +6,27 @@ import {
   CASH_DESK_INCOME,
   CASH_DESK_MOVEMENTS,
 } from './endpoints';
-import type { CashDeskMovementType, DocType, ListParams, Paginated } from './types';
+import type {
+  CashDeskKind,
+  CashDeskMovementType,
+  DocType,
+  ListParams,
+  Paginated,
+} from './types';
 
-/** Ре-экспорт enum'а движений: потребители раздела импортируют всё из этого модуля. */
-export type { CashDeskMovementType } from './types';
+/** Ре-экспорт enum'ов раздела: потребители импортируют всё из этого модуля. */
+export type { CashDeskKind, CashDeskMovementType } from './types';
 
 /* ─────────────────────────── Доменные типы A30 «Касса компании» ───────────────────────────
  * Источник: BACKEND_RESPONSE_w14-cash-desk-and-van-counters §1 (Wave 14 S2, ADR D55)
- * + уточнения бэка «по коду» от 2026-08-07. Канон — endpoints_admin.md §8.
+ * + W19-letter-admin-front (Wave 19, ADR D68 — ось `kind`). Канон — endpoints_admin.md §8.
  *
  * ⚠ Пятый учётный реестр, ОДНА касса на тенант — в путях нет `:repId`. Инкассация от ТП
  * приходит сюда (`collection`), наличный возврат клиенту её уменьшает (`refund_out`).
  * Не путать с A23 «Наличные у ТП» (`cash.api.ts`) — там деньги конкретного ТП.
+ *
+ * ⚠ Wave 19: у кассы ДВА кармана (`kind`) — `cash` и `noncash`. Это не два реестра:
+ * сверка и запрет минуса считаются по каждому карману отдельно, занять у соседнего нельзя.
  *
  * Роль — только `admin`; остальные получают 403 на всех пяти ручках.
  * Деньги — СТРОКОЙ в minor-единицах (план §10.3). Типы толерантные ([k:string]: unknown).
@@ -47,17 +56,20 @@ export interface CashDeskByType {
   income: string;
   expense: string;
   refundOut: string;
+  /**
+   * Приход безналичной оплаты клиента (Wave 19). В кармане `cash` структурно всегда `'0'`.
+   * Поле может отсутствовать, пока бэкенд Wave 19 не промоутнут — читать через `?? '0'`.
+   */
+  paymentIn?: string;
   [k: string]: unknown;
 }
 
 /**
- * Сверка кассы — ответ `GET /cash-desk` И всех трёх мутаций (income/expense/correct).
- * `expected` — сумма знаковых дельт всех движений, `actual` — баланс,
+ * Сверка ОДНОГО кармана: `expected` — сумма знаковых дельт движений, `actual` — баланс,
  * `mismatch = expected − actual`; в норме `'0'`, ненулевой — акцент экрана.
- * Пустая касса отдаёт все поля `'0'` и HTTP 200 (не 404).
  */
-export interface CashDeskReconciliation {
-  /** Текущий баланс кассы (minor-строка). */
+export interface CashDeskKindReconciliation {
+  /** Текущий баланс кармана (minor-строка). */
   balanceMinor: string;
   byType: CashDeskByType;
   expected: string;
@@ -67,10 +79,32 @@ export interface CashDeskReconciliation {
   [k: string]: unknown;
 }
 
+/**
+ * Сверка кассы — ответ `GET /cash-desk` И всех трёх мутаций (income/expense/correct).
+ * Пустая касса отдаёт все поля `'0'` и HTTP 200 (не 404).
+ *
+ * ⚠ Верхний уровень — это НАЛИЧНЫЙ карман и ничто иное: он тождественно равен
+ * `byKind.cash` (те же числа, не сумма карманов). Wave 19 смысла ему не менял.
+ */
+export interface CashDeskReconciliation extends CashDeskKindReconciliation {
+  /**
+   * Разрез по карманам (Wave 19). Оба ключа приходят всегда, форма — как у верхнего
+   * уровня. Опционален у нас, пока Wave 19 не раскатан: до промоута читаем наличные
+   * с верхнего уровня, безнал показываем нулями (см. `kindRecon` в `../features/cash-desk/lib`).
+   */
+  byKind?: Record<CashDeskKind, CashDeskKindReconciliation>;
+  [k: string]: unknown;
+}
+
 /** Элемент ленты `GET /cash-desk/movements`. Новые — сверху. */
 export interface CashDeskMovement {
   id: string;
   type: CashDeskMovementType;
+  /**
+   * Карман денег этого движения (Wave 19). Без фильтра лента идёт ПОПЕРЁК обоих
+   * карманов вперемешку, поэтому вид денег показываем в каждой строке.
+   */
+  kind?: CashDeskKind;
   /** Время движения (ISO). Round-trip'ится обратно в `dateTo` (D59). */
   at: string;
   /** Величина операции, всегда неотрицательная (minor-строка). */
@@ -81,14 +115,18 @@ export interface CashDeskMovement {
   actor?: CashDeskActorRef | null;
   /** Сдатчик — только у `collection`, у остальных типов `null`. */
   salesRep?: CashDeskSalesRepRef | null;
-  /** У `refund_out` — всегда `'cash_refund_request'` + `docId` (ссылка на возврат). */
+  /**
+   * У `refund_out` — всегда `'cash_refund_request'` + `docId` (ссылка на возврат),
+   * у `payment_in` — `'payment'` + `docId` документа оплаты (Wave 19).
+   */
   docType?: DocType | null;
   docId?: string | null;
   [k: string]: unknown;
 }
 
 /**
- * Query ленты кассы. Фильтров РОВНО ТРИ — `type`/`dateFrom`/`dateTo` (+ пагинация).
+ * Query ленты кассы. Фильтров РОВНО ЧЕТЫРЕ — `kind`/`type`/`dateFrom`/`dateTo`
+ * (+ пагинация); комбинируются по И.
  *
  * ⚠ `salesRepId` бэкенд НЕ поддерживает: неизвестный query-ключ срезается молча
  * (`whitelist: true` без `forbidNonWhitelisted`) — лента вернётся неотфильтрованной.
@@ -96,6 +134,8 @@ export interface CashDeskMovement {
  * `salesRep.id` в пределах страницы.
  */
 export interface CashDeskMovementsParams extends ListParams {
+  /** Карман денег (Wave 19). Без него лента идёт по обоим карманам сразу. */
+  kind?: CashDeskKind;
   type?: CashDeskMovementType;
   /** Нижняя граница включительно, `YYYY-MM-DD` (+ опц. время). */
   dateFrom?: string;
@@ -106,14 +146,23 @@ export interface CashDeskMovementsParams extends ListParams {
 /**
  * Тело ручного внесения/расхода (`/income`, `/expense`).
  * `amountMinor` — строго > 0; `reason` обязателен (операции опасные, пишутся в аудит).
+ *
+ * ⚠ `kind` ОБЯЗАТЕЛЕН с Wave 19 и дефолта не имеет намеренно: без него `422 VALIDATION`.
+ * Форма обязана требовать явный выбор кармана — «внести 100 000» не должно молча
+ * попадать не в тот карман.
  */
 export interface CashDeskAmountDto {
+  kind: CashDeskKind;
   amountMinor: string;
   reason: string;
 }
 
-/** Тело корректировки. `deltaMinor` — ЗНАКОВАЯ строка, НЕ ноль (D58); `reason` обязателен. */
+/**
+ * Тело корректировки. `deltaMinor` — ЗНАКОВАЯ строка, НЕ ноль (D58); `reason` обязателен.
+ * `kind` обязателен — см. {@link CashDeskAmountDto}.
+ */
 export interface CashDeskCorrectDto {
+  kind: CashDeskKind;
   deltaMinor: string;
   reason: string;
 }
@@ -124,8 +173,9 @@ export interface CashDeskCorrectDto {
  * API-слой «Касса компании» (A30). Все три мутации возвращают ОБНОВЛЁННУЮ сверку —
  * отдельный перезапрос `GET /cash-desk` после них не нужен.
  *
- * Коды ошибок мутаций: `422 INSUFFICIENT_CASH_DESK` (касса ушла бы в минус — приоритетный),
- * `422 REASON_REQUIRED`, `422 VALIDATION` (amount ≤ 0, нулевая дельта, кривая дата, limit > 100).
+ * Коды ошибок мутаций: `422 INSUFFICIENT_CASH_DESK` (ВЫБРАННЫЙ карман ушёл бы в минус —
+ * приоритетный; остаток соседнего не помогает), `422 REASON_REQUIRED`,
+ * `422 VALIDATION` (нет/кривой `kind`, amount ≤ 0, нулевая дельта, кривая дата, limit > 100).
  */
 export const cashDeskApi = {
   /** Сверка кассы компании. */

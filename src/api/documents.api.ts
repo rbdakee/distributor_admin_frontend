@@ -126,10 +126,17 @@ export interface DocumentsListParams extends ListParams {
   status?: string;
 }
 
-/** Тело POST /documents/:id/correct — реестр + знаковая дельта + основание (иначе 422). */
+/**
+ * Тело POST /documents/:id/correct — реестр + знаковая дельта + основание (иначе 422).
+ *
+ * ⚠ На документе `payment` допустимый реестр ЗАВИСИТ от способа оплаты (Wave 19):
+ * `cash` → `receivable`|`cash`, `kaspi` → `receivable`|`company_cash`.
+ * Несовместимая пара (напр. kaspi + `cash`) отвергается `422 VALIDATION` — раньше
+ * проходила и ошибочно правила счёт ТП, которого kaspi-платёж не касался.
+ */
 export interface CorrectDto {
   /** Реестр, в который пишется корректировка. */
-  registry: 'receivable' | 'van' | 'cash';
+  registry: 'receivable' | 'van' | 'cash' | 'company_cash';
   /** Товар (обязателен при registry='van'; иначе null). */
   productId?: string | null;
   /** Знаковая дельта в minor-единицах (целое строкой, может быть отрицательной). */

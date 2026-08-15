@@ -90,18 +90,30 @@ export type VanMovement =
 export type CashMovementType = 'payment_in' | 'refund_out' | 'deposit' | 'correction';
 
 /**
- * Типы движений кассы компании (A30, Wave 14). Значения — snake_case, ровно пять;
- * это же значение уходит в query-фильтр `?type=` (под `@IsEnum` — кривое даёт 422).
+ * Типы движений кассы компании (A30, Wave 14 + `payment_in` в Wave 19). Значения —
+ * snake_case, ровно шесть; это же значение уходит в query-фильтр `?type=`
+ * (под `@IsEnum` — кривое даёт 422).
  *
- * ⚠ `refundOut` в camelCase существует ТОЛЬКО как ключ объекта `byType` в ответе сверки
- * (ключи ответов — camelCase, значения enum — snake_case). В query нужен `refund_out`.
+ * ⚠ `refundOut`/`paymentIn` в camelCase существуют ТОЛЬКО как ключи объекта `byType`
+ * в ответе сверки (ключи ответов — camelCase, значения enum — snake_case).
+ * В query нужны `refund_out` / `payment_in`.
  */
 export type CashDeskMovementType =
   | 'collection'
   | 'income'
   | 'expense'
   | 'refund_out'
+  | 'payment_in'
   | 'correction';
+
+/**
+ * Вид денег в кассе компании — «карман» (Wave 19, ADR D68). НЕ новый реестр:
+ * вторая ось у той же кассы A30. `cash` — наличные (как было), `noncash` — безнал
+ * (kaspi-оплаты клиентов и удалённые возвраты).
+ *
+ * ⚠ У каждого кармана своя сверка и свой запрет минуса — соседний остаток не помогает.
+ */
+export type CashDeskKind = 'cash' | 'noncash';
 
 /** Типы движений дебиторки (common §7.13). */
 export type ReceivableMovement = 'sale' | 'delivered_order' | 'return' | 'payment' | 'correction';

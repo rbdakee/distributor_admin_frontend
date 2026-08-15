@@ -24,12 +24,22 @@ import { getRole, isAdmin } from '@/lib/scope';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/features/auth/store';
 import type {
+  CashDeskKind,
+  CashDeskKindReconciliation,
   CashDeskMovement,
   CashDeskMovementsParams,
   CashDeskMovementType,
 } from '@/api/cashDesk.api';
 import { useCashDeskMovements, useCashDeskRecon } from './queries';
-import { CASH_DESK_TYPE_OPTIONS, cashDeskTypeLabel, movementSourceLabel } from './lib';
+import {
+  CASH_DESK_TYPE_OPTIONS,
+  CASH_KIND_OPTIONS,
+  cashDeskTypeLabel,
+  cashKindLabel,
+  kindBalanceMinor,
+  kindRecon,
+  movementSourceLabel,
+} from './lib';
 import { AmountDialog, type AmountKind } from './dialogs/AmountDialog';
 import { CorrectDialog } from './dialogs/CorrectDialog';
 
@@ -68,29 +78,72 @@ function ReconRow({
 
 /** Тон бейджа типа движения: приход — success, расход — danger, корректировка — warning. */
 function typeTone(type: string): 'success' | 'danger' | 'warning' | 'neutral' {
-  if (type === 'collection' || type === 'income') return 'success';
+  if (type === 'collection' || type === 'income' || type === 'payment_in') return 'success';
   if (type === 'expense' || type === 'refund_out') return 'danger';
   if (type === 'correction') return 'warning';
   return 'neutral';
+}
+
+/**
+ * Блок сверки одного кармана (Wave 19). Структурно нулевые строки не показываем:
+ * инкассации безнала не существует, безналичной оплаты в наличном кармане — тоже.
+ */
+function KindReconCard({ kind, recon }: { kind: CashDeskKind; recon: CashDeskKindReconciliation }) {
+  const warn = isNonZeroMinor(recon.mismatch ?? '0');
+  return (
+    <section className="rounded-lg border bg-card p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">{cashKindLabel(kind)}</h2>
+        <span className="text-2xl font-semibold tabular-nums">
+          {formatMinorToTenge(recon.balanceMinor ?? '0')}
+        </span>
+      </div>
+
+      <dl className="mt-3 divide-y border-t pt-1">
+        {kind === 'cash' ? (
+          <ReconRow label="Инкассация от ТП" minor={recon.byType?.collection ?? '0'} />
+        ) : (
+          <ReconRow label="Безналичные оплаты" minor={recon.byType?.paymentIn ?? '0'} />
+        )}
+        <ReconRow label="Внесения" minor={recon.byType?.income ?? '0'} />
+        <ReconRow label="Расходы" minor={recon.byType?.expense ?? '0'} />
+        <ReconRow label="Возвраты клиентам" minor={recon.byType?.refundOut ?? '0'} />
+        <ReconRow label="Ожидается" minor={recon.expected ?? '0'} emphasis />
+        <ReconRow label="Фактически" minor={recon.actual ?? '0'} emphasis />
+        <ReconRow label="Расхождение" minor={recon.mismatch ?? '0'} emphasis warn={warn} />
+      </dl>
+
+      {warn && (
+        <p className="mt-2 text-sm text-warning">
+          Остаток разошёлся с суммой движений — проверьте операции и при необходимости выполните
+          корректировку этого кармана.
+        </p>
+      )}
+    </section>
+  );
 }
 
 /** Карточка одного движения ленты. */
 function MovementRow({ m, onOpenDoc }: { m: CashDeskMovement; onOpenDoc: () => void }) {
   const negative = (m.deltaMinor ?? '').trim().startsWith('-');
   const isRefund = m.docType === 'cash_refund_request' && Boolean(m.docId);
+  /* Безналичный приход (Wave 19) несёт ссылку на документ оплаты. */
+  const isPayment = m.docType === 'payment' && Boolean(m.docId);
   return (
     <li className="rounded-lg border bg-card p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={typeTone(m.type)}>{cashDeskTypeLabel(m.type)}</Badge>
+            {/* Лента идёт поперёк карманов — вид денег виден в каждой строке. */}
+            {m.kind && <Badge tone="neutral">{cashKindLabel(m.kind)}</Badge>}
             <span className="text-xs text-muted-foreground">{formatDateTime(m.at)}</span>
           </div>
           <p className="text-sm text-muted-foreground">{movementSourceLabel(m)}</p>
           {m.reason && <p className="text-sm">{m.reason}</p>}
-          {isRefund && (
+          {(isRefund || isPayment) && (
             <Button variant="link" size="sm" className="h-auto p-0" onClick={onOpenDoc}>
-              Открыть возврат
+              {isRefund ? 'Открыть возврат' : 'Открыть оплату'}
             </Button>
           )}
         </div>
@@ -119,6 +172,7 @@ export function CashDeskPage() {
   const role = getRole(useAuthStore((s) => s.user));
   const admin = isAdmin(role);
 
+  const [cashKind, setCashKind] = useState<CashDeskKind | undefined>(undefined);
   const [type, setType] = useState<CashDeskMovementType | undefined>(undefined);
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
@@ -137,18 +191,20 @@ export function CashDeskPage() {
 
   const params: CashDeskMovementsParams = useMemo(() => {
     const p: CashDeskMovementsParams = { page, limit: LIMIT };
+    if (cashKind) p.kind = cashKind;
     if (type) p.type = type;
     // Границы дат — как есть, `YYYY-MM-DD`: `dateTo` включает весь указанный день (D59),
     // костыль `T23:59:59.999` не нужен. Запятую в дробной части бэкенд отвергает (422).
     if (dateFrom) p.dateFrom = dateFrom;
     if (dateTo) p.dateTo = dateTo;
     return p;
-  }, [page, type, dateFrom, dateTo]);
+  }, [page, cashKind, type, dateFrom, dateTo]);
 
   const recon = useCashDeskRecon(admin);
   const movements = useCashDeskMovements(params, admin);
 
   function resetFilters() {
+    setCashKind(undefined);
     setType(undefined);
     setDateFrom('');
     setDateTo('');
@@ -169,12 +225,39 @@ export function CashDeskPage() {
     );
   }
 
-  const balanceMinor = recon.data?.balanceMinor ?? '0';
-  const hasMismatch = isNonZeroMinor(recon.data?.mismatch ?? '0');
+  /* Остатки по карманам — в формы операций (проверка овердрафта своя у каждого). */
+  const balances: Record<CashDeskKind, string> = {
+    cash: kindBalanceMinor(recon.data, 'cash'),
+    noncash: kindBalanceMinor(recon.data, 'noncash'),
+  };
   const rows = movements.data?.data ?? [];
 
   const filterControls = (
     <>
+      <div className="space-y-1.5 md:w-44">
+        <Label htmlFor="cd-flt-kind" className="md:sr-only">
+          Вид денег
+        </Label>
+        <Select
+          value={cashKind ?? ALL}
+          onValueChange={(v) =>
+            resetPageOn(setCashKind)(v === ALL ? undefined : (v as CashDeskKind))
+          }
+        >
+          <SelectTrigger id="cd-flt-kind">
+            <SelectValue placeholder="Вид денег" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Наличные и безнал</SelectItem>
+            {CASH_KIND_OPTIONS.map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="space-y-1.5 md:w-56">
         <Label htmlFor="cd-flt-type" className="md:sr-only">
           Тип движения
@@ -236,7 +319,8 @@ export function CashDeskPage() {
             «Наличные у ТП».
           </p>
         </div>
-        {/* Выгрузка кассы фильтров НЕ понимает — файл всегда вся лента (бэкенд, 2026-08-07). */}
+        {/* Выгрузка кассы фильтров НЕ понимает — файл всегда вся лента, оба кармана
+            вперемешку с колонкой «Вид денег» (бэкенд, Wave 19). */}
         <ExportButton report="cash_desk" label="Экспорт всей ленты" />
       </div>
 
@@ -246,40 +330,20 @@ export function CashDeskPage() {
       ) : recon.isError ? (
         <ErrorState error={recon.error} onRetry={() => recon.refetch()} />
       ) : (
-        <section className="rounded-lg border bg-card p-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-muted-foreground">Баланс кассы</h2>
-            <span className="text-2xl font-semibold tabular-nums">
-              {formatMinorToTenge(balanceMinor)}
-            </span>
+        <>
+          {/* Два кармана (Wave 19, ADR D68): сверка у каждого своя и сходится независимо. */}
+          <div className="grid gap-4 md:grid-cols-2">
+            <KindReconCard kind="cash" recon={kindRecon(recon.data, 'cash')} />
+            <KindReconCard kind="noncash" recon={kindRecon(recon.data, 'noncash')} />
           </div>
 
-          <dl className="mt-3 divide-y border-t pt-1">
-            <ReconRow label="Инкассация от ТП" minor={recon.data?.byType.collection ?? '0'} />
-            <ReconRow label="Внесения" minor={recon.data?.byType.income ?? '0'} />
-            <ReconRow label="Расходы" minor={recon.data?.byType.expense ?? '0'} />
-            <ReconRow label="Возвраты клиентам" minor={recon.data?.byType.refundOut ?? '0'} />
-            <ReconRow label="Ожидается" minor={recon.data?.expected ?? '0'} emphasis />
-            <ReconRow label="Фактически" minor={recon.data?.actual ?? '0'} emphasis />
-            <ReconRow
-              label="Расхождение"
-              minor={recon.data?.mismatch ?? '0'}
-              emphasis
-              warn={hasMismatch}
-            />
-          </dl>
-
-          <p className="mt-2 text-xs text-muted-foreground">
-            Корректировки в разрез по типам не выносятся — их вклад виден в строке «Ожидается».
+          <p className="text-xs text-muted-foreground">
+            Безнал — Kaspi-оплаты клиентов и удалённые возвраты; он приходит сразу на счёт компании,
+            минуя торгпреда, и инкассации не требует. Карманы не сообщаются: остаток одного не
+            покрывает нехватку другого. Корректировки в разрез по типам не выносятся — их вклад
+            виден в строке «Ожидается».
           </p>
-
-          {hasMismatch && (
-            <p className="mt-2 text-sm text-warning">
-              Баланс кассы разошёлся с суммой движений — проверьте операции и при необходимости
-              выполните корректировку.
-            </p>
-          )}
-        </section>
+        </>
       )}
 
       {/* Действия (admin) */}
@@ -327,9 +391,9 @@ export function CashDeskPage() {
             icon={Wallet}
             title="Движений нет"
             hint={
-              type || dateFrom || dateTo
+              cashKind || type || dateFrom || dateTo
                 ? 'Измените фильтры — за выбранный период движений не было.'
-                : 'Касса пополняется инкассацией от ТП и ручными внесениями.'
+                : 'Касса пополняется инкассацией от ТП, безналичными оплатами и ручными внесениями.'
             }
           />
         ) : (
@@ -339,7 +403,13 @@ export function CashDeskPage() {
                 <MovementRow
                   key={m.id}
                   m={m}
-                  onOpenDoc={() => navigate('/cash-refund-requests')}
+                  onOpenDoc={() =>
+                    navigate(
+                      m.docType === 'payment' && m.docId
+                        ? `/documents/${m.docId}`
+                        : '/cash-refund-requests',
+                    )
+                  }
                 />
               ))}
             </ul>
@@ -364,12 +434,12 @@ export function CashDeskPage() {
         open={dialog === 'amount'}
         onOpenChange={(v) => !v && setDialog(null)}
         kind={amountKind}
-        balanceMinor={balanceMinor}
+        balances={balances}
       />
       <CorrectDialog
         open={dialog === 'correct'}
         onOpenChange={(v) => !v && setDialog(null)}
-        balanceMinor={balanceMinor}
+        balances={balances}
       />
     </div>
   );
