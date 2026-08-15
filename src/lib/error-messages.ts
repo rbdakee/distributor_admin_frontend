@@ -69,7 +69,21 @@ const CODE_MESSAGES: Record<string, string> = {
   PRODUCT_NOT_IN_CATALOG: 'Товар вне каталога',
   RETURN_SOURCE_NOT_FOUND: 'Не найден исходный документ для возврата',
 
+  /* ─── Обучение компании: авторинг (A31/A32, Wave 21) ───
+   * ⚠ `VALIDATION` здесь покрывает и превышение лимитов (50 курсов / 100 уроков) — словарный
+   * текст для них бесполезен, экраны авторинга показывают серверный `message`
+   * (`toastServerError`). Ниже — только коды с однозначной причиной.
+   */
+  TRAINING_VIDEO_NOT_UPLOADED: 'Загрузка не подтверждена — перезалейте ролик',
+  UNSUPPORTED_CONTENT_TYPE: 'Поддерживается только видео в формате MP4',
+  FILE_TOO_LARGE: 'Файл больше 200 МБ',
+
   /* ─── *_NOT_FOUND (скрываем существование вне тенант-скоупа) ─── */
+  /** Курс обучения компании (Wave 21) — отдельный код от урока, обрабатывать оба. */
+  TRAINING_COURSE_NOT_FOUND: 'Курс не найден',
+  /** Урок обучения (в схеме бэкенда — `training_block`). */
+  TRAINING_BLOCK_NOT_FOUND: 'Урок не найден',
+  TRAINING_QUESTION_NOT_FOUND: 'Вопрос не найден',
   CHECKLIST_NOT_FOUND: 'Чек-лист не найден',
   PRODUCT_NOT_FOUND: 'Товар не найден',
   COUNTERPARTY_NOT_FOUND: 'Контрагент не найден',
@@ -106,6 +120,11 @@ const HTTP_MESSAGES: Record<number, string> = {
  */
 function isTechnicalMessage(message: string): boolean {
   return /Exception$/.test(message) || /^Cannot (GET|POST|PATCH|PUT|DELETE) /.test(message);
+}
+
+/** Серверный текст, который допустимо показать пользователю как есть (не техпоток фреймворка). */
+export function isUsableServerMessage(message: string | undefined): boolean {
+  return Boolean(message) && !isTechnicalMessage(message as string);
 }
 
 /**

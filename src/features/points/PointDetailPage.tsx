@@ -27,7 +27,7 @@ import { useAuthStore } from '@/features/auth/store';
 import type { Point } from '@/api/points.api';
 import { usePoint, usePointLifecycle } from './queries';
 import { getContact, hasCoords } from './lib';
-import { LimitDialog } from './dialogs/LimitDialog';
+import { LimitDialog, type LimitDialogResult } from './dialogs/LimitDialog';
 import { PointVisitsTab } from '@/features/visits/components/PointVisitsTab';
 import { PointPhotosTab } from '@/features/visits/components/PointPhotosTab';
 import { PointDocumentsTab } from '@/features/documents/components/PointDocumentsTab';
@@ -101,12 +101,18 @@ export function PointDetailPage() {
     }
   }
 
-  function handleLimit(creditLimitMinor: string, reason: string) {
+  function handleLimit({ creditLimitMinor, overdueLimitMinor, reason }: LimitDialogResult) {
     // K7: основание обязательно — диалог уже гарантирует непустой trimmed reason.
     void (async () => {
       try {
-        await lifecycle.mutateAsync({ id: point.id, action: 'limit', creditLimitMinor, reason });
-        toast.success('Кредитный лимит изменён');
+        await lifecycle.mutateAsync({
+          id: point.id,
+          action: 'limit',
+          creditLimitMinor,
+          overdueLimitMinor,
+          reason,
+        });
+        toast.success('Лимиты точки изменены');
         setLimitOpen(false);
       } catch (err) {
         toastApiError(err);
@@ -184,7 +190,7 @@ export function PointDetailPage() {
               )}
               <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
                 <CreditCard />
-                Изменить лимит
+                Изменить лимиты
               </Button>
             </>
           )}
@@ -214,6 +220,15 @@ export function PointDetailPage() {
               {point.creditLimitMinor != null
                 ? formatMinorToTenge(point.creditLimitMinor)
                 : '—'}
+            </Field>
+            {/* Лимит просрочки — read-only: пишется ТОЛЬКО опасной ручкой PATCH /limit
+                (Wave 20 §0-бис), в форме реквизитов его нет и быть не должно. */}
+            <Field label="Лимит просрочки">
+              {point.overdueLimitMinor != null ? (
+                formatMinorToTenge(point.overdueLimitMinor)
+              ) : (
+                <span className="text-muted-foreground">Не задан — действует лимит компании</span>
+              )}
             </Field>
           </dl>
         </section>
@@ -346,7 +361,7 @@ export function PointDetailPage() {
       <LimitDialog
         open={limitOpen}
         onOpenChange={setLimitOpen}
-        currentLimitMinor={point.creditLimitMinor}
+        pointId={point.id}
         loading={lifecycle.isPending}
         onConfirm={handleLimit}
       />

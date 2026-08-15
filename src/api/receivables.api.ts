@@ -118,6 +118,17 @@ export interface LimitRow {
   salesRep: SalesRepRef | null;
   /** Кредитный лимит, minor-строка; `null` = лимит НЕ задан (отличать от "0"). */
   creditLimitMinor: string | null;
+  /**
+   * СЫРОЙ лимит просрочки точки, minor-строка (Wave 20, ADR D70);
+   * `null` = своего лимита нет — действует лимит компании.
+   */
+  overdueLimitMinor: string | null;
+  /**
+   * ДЕЙСТВУЮЩИЙ лимит просрочки после резолва «точка ?? компания» — именно с ним
+   * сравнивается просрочка точки при авто-блокировке (`auto_overdue`).
+   * НИКОГДА не `null`: у компании эффективный лимит есть всегда.
+   */
+  effectiveOverdueLimitMinor: string;
   /** true → продажи точки заблокированы. */
   salesBlocked: boolean;
   /** Причина блокировки; `null`, если точка не заблокирована. */

@@ -34,7 +34,7 @@ import { toastApiError } from '@/lib/errors';
 import { useAuthStore } from '@/features/auth/store';
 import { ExportButton } from '@/features/exports/ExportButton';
 import { UserSelect } from '@/features/points/UserSelect';
-import { LimitDialog } from '@/features/points/dialogs/LimitDialog';
+import { LimitDialog, type LimitDialogResult } from '@/features/points/dialogs/LimitDialog';
 import { toUserOptions } from '@/features/points/lib';
 import { useSalesRepsLookup } from '@/features/points/queries';
 import type { LimitRow, LimitsListParams } from '@/api/receivables.api';
@@ -56,6 +56,18 @@ function LimitCell({ minor }: { minor: string | null }) {
     <span className="tabular-nums text-sm font-medium">{formatMinorToTenge(minor)}</span>
   ) : (
     <span className="text-xs text-muted-foreground">Не задан</span>
+  );
+}
+
+/**
+ * Ячейка СВОЕГО лимита просрочки точки (Wave 20): `null` — своего нет, действует лимит
+ * компании (значение показывает соседняя колонка «Действующий»).
+ */
+function OwnOverdueCell({ minor }: { minor: string | null }) {
+  return minor != null ? (
+    <span className="tabular-nums text-sm">{formatMinorToTenge(minor)}</span>
+  ) : (
+    <span className="text-xs text-muted-foreground">Лимит компании</span>
   );
 }
 
@@ -129,11 +141,17 @@ export function LimitsPage() {
   }
 
   /* ─── Обработчики действий (reason всегда непустой — гарантирует диалог) ─── */
-  async function handleLimit(creditLimitMinor: string, reason: string) {
+  async function handleLimit({ creditLimitMinor, overdueLimitMinor, reason }: LimitDialogResult) {
     if (!dialog) return;
     try {
-      await action.mutateAsync({ id: dialog.row.point.id, action: 'limit', creditLimitMinor, reason });
-      toast.success('Кредитный лимит изменён');
+      await action.mutateAsync({
+        id: dialog.row.point.id,
+        action: 'limit',
+        creditLimitMinor,
+        overdueLimitMinor,
+        reason,
+      });
+      toast.success('Лимиты точки изменены');
       setDialog(null);
     } catch (err) {
       toastApiError(err);
@@ -172,7 +190,7 @@ export function LimitsPage() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setDialog({ kind: 'limit', row })}>
                   <CreditCard aria-hidden="true" />
-                  Изменить лимит
+                  Изменить лимиты
                 </DropdownMenuItem>
                 {row.salesBlocked ? (
                   <DropdownMenuItem onSelect={() => setDialog({ kind: 'unblock', row })}>
@@ -219,6 +237,20 @@ export function LimitsPage() {
         cell: ({ row }) => <LimitCell minor={row.original.creditLimitMinor} />,
       },
       {
+        id: 'overdueOwn',
+        header: 'Свой лимит просрочки',
+        cell: ({ row }) => <OwnOverdueCell minor={row.original.overdueLimitMinor} />,
+      },
+      {
+        id: 'overdueEffective',
+        header: 'Действующий лимит',
+        cell: ({ row }) => (
+          <span className="tabular-nums text-sm font-medium">
+            {formatMinorToTenge(row.original.effectiveOverdueLimitMinor)}
+          </span>
+        ),
+      },
+      {
         id: 'status',
         header: 'Блокировка',
         cell: ({ row }) => <BlockCell row={row.original} />,
@@ -245,6 +277,16 @@ export function LimitsPage() {
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">Кредитный лимит</span>
           <LimitCell minor={r.creditLimitMinor} />
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Свой лимит просрочки</span>
+          <OwnOverdueCell minor={r.overdueLimitMinor} />
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Действующий лимит</span>
+          <span className="tabular-nums text-sm font-medium">
+            {formatMinorToTenge(r.effectiveOverdueLimitMinor)}
+          </span>
         </div>
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">Блокировка</span>
@@ -309,7 +351,7 @@ export function LimitsPage() {
       </FilterBar>
 
       {isLoading ? (
-        <TableSkeleton rows={8} cols={5} />
+        <TableSkeleton rows={8} cols={7} />
       ) : isError ? (
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : rows.length === 0 ? (
@@ -337,7 +379,9 @@ export function LimitsPage() {
       <LimitDialog
         open={dialog?.kind === 'limit'}
         onOpenChange={(v) => !v && setDialog(null)}
-        currentLimitMinor={dialog?.kind === 'limit' ? dialog.row.creditLimitMinor : null}
+        // Значения диалог берёт из СВЕЖЕЙ карточки точки, а не из строки ленты: тело
+        // PATCH /limit обязано нести актуальный кредитный лимит (Wave 20 §0).
+        pointId={dialog?.kind === 'limit' ? dialog.row.point.id : undefined}
         loading={action.isPending}
         onConfirm={handleLimit}
       />

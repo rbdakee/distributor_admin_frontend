@@ -22,6 +22,7 @@ import { cashRoutes } from '@/features/cash/routes';
 import { cashDeskRoutes } from '@/features/cash-desk/routes';
 import { controlRoutes } from '@/features/control/routes';
 import { checklistsRoutes } from '@/features/checklists/routes';
+import { trainingRoutes } from '@/features/training/routes';
 import { settingsRoutes } from '@/features/settings/routes';
 
 /**
@@ -68,6 +69,7 @@ const featureRoutes: RouteObject[] = [
   ...cashDeskRoutes,
   ...controlRoutes,
   ...checklistsRoutes,
+  ...trainingRoutes,
   ...settingsRoutes,
 ];
 

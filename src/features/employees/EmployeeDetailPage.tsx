@@ -1,5 +1,5 @@
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, Banknote, GraduationCap, MapPin, Package, UserX } from 'lucide-react';
+import { ArrowLeft, Banknote, BookOpen, GraduationCap, MapPin, Package, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
@@ -17,6 +17,7 @@ import { useAuthStore } from '@/features/auth/store';
 import type {
   EmployeeAssignment,
   EmployeeCard,
+  EmployeeCompanyCourse,
   EmployeeStats,
   TrainingBlock,
 } from '@/api/employees.api';
@@ -169,6 +170,52 @@ function TrainingSection({ card }: { card: EmployeeCard }) {
 }
 
 /**
+ * Блок «Курсы компании» (Wave 21, ADR D74) — ОТДЕЛЬНО от обязательного обучения выше.
+ *
+ * Курсы компании необязательны: они не влияют ни на общий статус обучения, ни на гейт
+ * синхронизации, ни на счётчик «не прошли обучение» на дашборде. Поле приходит всегда,
+ * поэтому у компании без опубликованных курсов честно показываем пустое состояние.
+ */
+function CompanyCoursesSection({ card }: { card: EmployeeCard }) {
+  const summary = card.training.companyCourses;
+  if (!summary) return null;
+  const courses = summary.courses ?? [];
+
+  return (
+    <Section title="Курсы компании" icon={BookOpen}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <TrainingStatusBadge status={getTrainingStatus(summary.status)} />
+        <span className="text-xs tabular-nums text-muted-foreground">
+          Пройдено {summary.passedCount} из {summary.totalCount}
+        </span>
+      </div>
+      {courses.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          У компании нет опубликованных курсов — обучение бизнес-процессам не назначено.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {courses.map((c: EmployeeCompanyCourse) => (
+            <li
+              key={c.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background p-2"
+            >
+              <span className="min-w-0 truncate text-sm">{c.title}</span>
+              <div className="flex items-center gap-3">
+                <span className="tabular-nums text-xs text-muted-foreground">
+                  {c.lessonsPassed} / {c.lessonsTotal} уроков
+                </span>
+                <TrainingStatusBadge status={getTrainingStatus(c.status)} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
+/**
  * Блоки «Товар у ТП» и «Наличные»: ссылки на ЖИВЫЕ сверки (BACKEND_RESPONSE §4).
  * Карточка больше не вкладывает агрегаты товара/наличных (DRY — без дублирования
  * учётной сверки); данные берут живые `/van-inventory/:repId` (admin/supervisor)
@@ -258,6 +305,7 @@ export function EmployeeDetailPage() {
         <AssignmentsSection card={card} />
         <StatsSection stats={card.stats} />
         <TrainingSection card={card} />
+        <CompanyCoursesSection card={card} />
         <div className="space-y-4">
           <VanCashSection repId={card.id} admin={isAdmin(role)} />
         </div>

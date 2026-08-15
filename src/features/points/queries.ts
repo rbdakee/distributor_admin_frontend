@@ -54,6 +54,25 @@ export function usePoint(id: string | undefined) {
   });
 }
 
+/**
+ * Свежая карточка точки для диалога лимитов (Wave 20 §0).
+ *
+ * `PATCH /points/:id/limit` — одна ручка на ОБА лимита, и `creditLimitMinor` в ней
+ * обязателен всегда. Значит форма изменения лимита просрочки обязана отправить актуальный
+ * кредитный лимит; предзаполнение из строки ленты A20 (или из карточки, залежавшейся
+ * в кэше) рискует затереть живой лимит устаревшим числом. Поэтому здесь `staleTime: 0`
+ * и рефетч на каждое открытие — в отличие от `usePoint` (30 с из query-client).
+ */
+export function usePointFresh(id: string | undefined, enabled: boolean) {
+  return useQuery<Point>({
+    queryKey: pointsKeys.detail(id ?? ''),
+    queryFn: () => pointsApi.get(id as string),
+    enabled: Boolean(id) && enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+}
+
 /* ─────────────────────── Справочники для селектов ─────────────────────── */
 
 /** Лёгкий список ТП (sales_rep) — для селекта salesRepId. */
@@ -157,7 +176,14 @@ type LifecycleVars =
   | { id: string; action: 'block'; reason: string }
   | { id: string; action: 'unblock'; reason: string }
   // K7: домен требует непустой reason у установки лимита — делаем обязательным.
-  | { id: string; action: 'limit'; creditLimitMinor: string; reason: string };
+  // `overdueLimitMinor` (Wave 20): `null` — сброс на лимит компании, строка — свой лимит точки.
+  | {
+      id: string;
+      action: 'limit';
+      creditLimitMinor: string;
+      overdueLimitMinor: string | null;
+      reason: string;
+    };
 
 export function usePointLifecycle() {
   const invalidate = useInvalidatePoints();
@@ -178,6 +204,7 @@ export function usePointLifecycle() {
           // K7: reason обязателен и непуст (UI блокирует пустой ввод) — шлём как есть.
           const dto: PointLimitDto = {
             creditLimitMinor: vars.creditLimitMinor,
+            overdueLimitMinor: vars.overdueLimitMinor,
             reason: vars.reason,
           };
           return pointsApi.limit(vars.id, dto);

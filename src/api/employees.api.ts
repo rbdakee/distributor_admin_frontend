@@ -34,11 +34,44 @@ export interface TrainingBlock {
   [k: string]: unknown;
 }
 
-/** Сводка обучения сотрудника. В списке — только `status`; в карточке — ещё `blocks`. */
+/** Прогресс сотрудника по одному курсу КОМПАНИИ (Wave 21, ADR D74). */
+export interface EmployeeCompanyCourse {
+  id: string;
+  title: string;
+  status: TrainingStatus | null;
+  /** Считаются только ВКЛЮЧЁННЫЕ уроки курса. */
+  lessonsTotal: number;
+  lessonsPassed: number;
+  [k: string]: unknown;
+}
+
+/**
+ * Сводка по курсам компании — витрина прогресса, ОТДЕЛЬНАЯ от обязательного обучения
+ * приложению. На `training.status`, гейт синхронизации и дашбордный `trainingNotPassed`
+ * не влияет никак. Приходит всегда (не `null`): у компании без опубликованных курсов —
+ * `{status:'not_started', passedCount:0, totalCount:0, courses:[]}`.
+ */
+export interface EmployeeCompanyCourses {
+  status: TrainingStatus | null;
+  passedCount: number;
+  totalCount: number;
+  courses: EmployeeCompanyCourse[];
+  [k: string]: unknown;
+}
+
+/**
+ * Сводка обучения сотрудника. В списке — только `status`; в карточке — ещё `blocks`
+ * и (с Wave 21) `companyCourses`.
+ *
+ * ⚠ `status`/`blocks[]` — ТОЛЬКО про платформенный курс (обязательное обучение приложению);
+ * курсы компании живут в отдельном поле и в этих двух не учитываются.
+ */
 export interface EmployeeTraining {
   /** Статус обучения; живой бэкенд может вернуть `null` — нормализуется через `getTrainingStatus`. */
   status: TrainingStatus | null;
   blocks?: TrainingBlock[];
+  /** Курсы компании (Wave 21). В списке сотрудников поля НЕТ — только в карточке. */
+  companyCourses?: EmployeeCompanyCourses;
   [k: string]: unknown;
 }
 

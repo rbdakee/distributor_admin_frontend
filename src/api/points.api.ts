@@ -69,6 +69,13 @@ export interface Point {
   blockReason?: BlockReason | null;
   /** Кредитный лимит — строка minor units. */
   creditLimitMinor?: string | null;
+  /**
+   * СВОЙ лимит просрочки точки — строка minor units (Wave 20, ADR D70).
+   * `null` = своего лимита нет, действует лимит компании (`autoblockThresholds.debtMinor`).
+   * Поле ТОЛЬКО ЧИТАЕТСЯ здесь: create/update точки его не принимают (см. CreatePointDto),
+   * запись — единственным путём `PATCH /points/:id/limit`.
+   */
+  overdueLimitMinor?: string | null;
   /** Долг точки — строка minor units (если бэкенд отдаст в списке). */
   debtMinor?: string | null;
   createdAt?: string;
@@ -118,9 +125,23 @@ export interface PointReasonDto {
   reason?: string;
 }
 
-/** Тело PATCH /points/:id/limit — новый лимит (minor-строка) + основание. */
+/**
+ * Тело PATCH /points/:id/limit — оба лимита точки (minor-строки) + основание.
+ *
+ * `creditLimitMinor` ОБЯЗАТЕЛЕН всегда (Wave 20 §0): ручка одна на два лимита, и без
+ * кредитного лимита в теле придёт 422 VALIDATION. Слать нужно АКТУАЛЬНОЕ значение
+ * карточки точки — иначе устаревшее число затрёт живой кредитный лимит.
+ *
+ * `overdueLimitMinor` (Wave 20, ADR D70) — три состояния, различаются НАЛИЧИЕМ ключа:
+ * - ключа нет            → лимит просрочки точки не трогаем;
+ * - `null`               → сброс на фолбэк (действует лимит компании);
+ * - minor-строка         → свой лимит точки.
+ * Это ЕДИНСТВЕННЫЙ путь записи лимита просрочки: ручки реквизитов точки поле молча
+ * отбрасывают (`whitelist: true`), возвращая при этом успешный ответ.
+ */
 export interface PointLimitDto {
   creditLimitMinor: string;
+  overdueLimitMinor?: string | null;
   reason?: string;
 }
 

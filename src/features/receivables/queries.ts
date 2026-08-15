@@ -72,7 +72,14 @@ export function useLimits(params?: LimitsListParams) {
 type LimitActionVars =
   | { id: string; action: 'block'; reason: string }
   | { id: string; action: 'unblock'; reason: string }
-  | { id: string; action: 'limit'; creditLimitMinor: string; reason: string };
+  | {
+      id: string;
+      action: 'limit';
+      creditLimitMinor: string;
+      /** Wave 20: `null` — сброс на лимит компании, строка — свой лимит просрочки точки. */
+      overdueLimitMinor: string | null;
+      reason: string;
+    };
 
 export function useLimitAction() {
   const qc = useQueryClient();
@@ -86,6 +93,7 @@ export function useLimitAction() {
         case 'limit':
           return pointsApi.limit(vars.id, {
             creditLimitMinor: vars.creditLimitMinor,
+            overdueLimitMinor: vars.overdueLimitMinor,
             reason: vars.reason,
           });
       }

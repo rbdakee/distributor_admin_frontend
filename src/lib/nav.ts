@@ -31,6 +31,7 @@ import {
   RefreshCw,
   ScrollText,
   BookOpen,
+  GraduationCap,
   ListChecks,
   Settings,
   ShieldCheck,
@@ -153,6 +154,14 @@ export const NAV_GROUPS: NavGroup[] = [
       },
       { path: '/audit', label: 'Журнал аудита', icon: ScrollText, roles: ['admin'] },
     ],
+  },
+  {
+    // A31/A32 (Wave 21) — обучение бизнес-процессам КОМПАНИИ: самостоятельный раздел, а не
+    // настройка. Обязательное обучение приложению ведёт платформа, здесь его нет и оно не
+    // редактируется. Пункт назван как заголовок экрана и иначе, чем группа (см. «Документы»).
+    label: 'Обучение',
+    icon: GraduationCap,
+    items: [{ path: '/training', label: 'Курсы компании', icon: GraduationCap, roles: ['admin'] }],
   },
   {
     label: 'Настройки',

@@ -15,10 +15,22 @@ const PATH_LABELS: Record<string, string> = Object.fromEntries(
   NAV_GROUPS.flatMap((group) => group.items.map((item) => [item.path, item.label])),
 );
 
+/**
+ * Промежуточные сегменты, которых нет в меню (в него попадают только корни разделов).
+ * Без них крошка печатала бы сегмент URL как есть — в русском интерфейсе появлялись
+ * «Courses» и «Lessons» (`/training/courses/:id`, `/training/lessons/:id`).
+ */
+const SEGMENT_LABELS: Record<string, string> = {
+  courses: 'Курсы',
+  lessons: 'Уроки',
+  points: 'Точки',
+};
+
 /** Запасная подпись для сегмента, которого нет в меню (например, `:id`). */
 function fallbackLabel(segment: string): string {
   // Числовой/uuid-сегмент — это идентификатор объекта.
   if (/^\d+$/.test(segment) || /^[0-9a-f-]{8,}$/i.test(segment)) return 'Детали';
+  if (SEGMENT_LABELS[segment]) return SEGMENT_LABELS[segment];
   // Иначе — сегмент с заглавной буквы.
   return segment.charAt(0).toUpperCase() + segment.slice(1);
 }

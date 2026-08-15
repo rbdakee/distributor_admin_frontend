@@ -136,6 +136,27 @@ export const checklistVersion = (id: string) => `/checklists/${id}/version`;
 /* ─────────────────────────── Настройки (A29) ─────────────────────────── */
 export const SETTINGS = '/settings';
 
+/* ─────────────────── Обучение компании: авторинг (A31/A32, Wave 21 S2) ───────────────────
+ * Двухуровневая модель: КУРС (владелец говорит «блок») → УРОК (в схеме `training_block`).
+ * Платформенный курс «Обучение приложению» здесь не виден — по прямому id 404.
+ * Удаление — НЕ HTTP DELETE, а POST …/delete с телом {reason} (тело у DELETE ненадёжно
+ * проходит прокси) — единственное исключение: снятие видео урока (E14).
+ */
+export const TRAINING_COURSES = '/training/courses';
+export const trainingCourseById = (id: string) => `/training/courses/${id}`;
+export const trainingCoursePublish = (id: string) => `/training/courses/${id}/publish`;
+export const trainingCourseUnpublish = (id: string) => `/training/courses/${id}/unpublish`;
+export const trainingCourseDelete = (id: string) => `/training/courses/${id}/delete`;
+export const trainingCourseLessons = (id: string) => `/training/courses/${id}/lessons`;
+export const trainingLessonById = (id: string) => `/training/lessons/${id}`;
+export const trainingLessonDelete = (id: string) => `/training/lessons/${id}/delete`;
+export const trainingLessonVideo = (id: string) => `/training/lessons/${id}/video`;
+export const trainingLessonVideoPresign = (id: string) => `/training/lessons/${id}/video/presign`;
+export const trainingLessonVideoConfirm = (id: string) => `/training/lessons/${id}/video/confirm`;
+export const trainingLessonQuestions = (id: string) => `/training/lessons/${id}/questions`;
+export const trainingQuestionById = (qid: string) => `/training/questions/${qid}`;
+export const trainingQuestionDelete = (qid: string) => `/training/questions/${qid}/delete`;
+
 /* ─────────────────────────── Синхронизация и аудит (A24–A25) ─────────────────────────── */
 export const SYNC_MONITOR = '/sync/monitor';
 export const SYNC_ERRORS = '/sync/errors';
