@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FileText } from 'lucide-react';
+import { ClipboardX, FileText } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -25,7 +25,7 @@ import { formatMinorToTenge } from '@/lib/money';
 import { formatDateTime } from '@/lib/date';
 import { refLabel } from '@/lib/ref';
 import { useDocuments } from './queries';
-import { DOC_TYPE_TABS } from './lib';
+import { DOC_BYPASS_HINT, DOC_TYPE_TABS } from './lib';
 
 const LIMIT = 50;
 const ALL = '__all__';
@@ -150,6 +150,17 @@ export function DocumentsPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <SyncStatusBadge status={row.original.syncStatus} />
             {row.original.orderStatus && <OrderStatusBadge status={row.original.orderStatus} />}
+            {/* Wave 23 (D77): факт приёма без чек-листа. Фильтра по полю бэк не даёт —
+                разбор идёт от визита с обходом либо глазами по ленте. */}
+            {row.original.acceptedWithoutCheckup && (
+              <span
+                className="inline-flex items-center gap-1 text-xs font-medium text-warning"
+                title={DOC_BYPASS_HINT}
+              >
+                <ClipboardX className="size-3.5" aria-hidden="true" />
+                Без чек-листа
+              </span>
+            )}
           </div>
         ),
       },
@@ -169,6 +180,15 @@ export function DocumentsPage() {
           <DocTypeBadge value={d.docType} />
           <SyncStatusBadge status={d.syncStatus} />
           {d.orderStatus && <OrderStatusBadge status={d.orderStatus} />}
+          {d.acceptedWithoutCheckup && (
+            <span
+              className="inline-flex items-center gap-1 text-xs font-medium text-warning"
+              title={DOC_BYPASS_HINT}
+            >
+              <ClipboardX className="size-3.5" aria-hidden="true" />
+              Без чек-листа
+            </span>
+          )}
         </div>
         <div className="text-xs text-muted-foreground">{formatDateTime(d.createdAt)}</div>
       </div>

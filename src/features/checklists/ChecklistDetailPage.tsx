@@ -9,7 +9,8 @@ import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { formatDateTime } from '@/lib/date';
-import { toastApiError } from '@/lib/errors';
+import { parseApiError, toastApiError } from '@/lib/errors';
+import { isUsableServerMessage } from '@/lib/error-messages';
 import { getRole, isAdmin } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import type { Checklist, ChecklistField, ChecklistVersion } from '@/api/checklists.api';
@@ -116,6 +117,8 @@ export function ChecklistDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [versionOpen, setVersionOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  /** Отказ гарда W24 — держим в диалоге: в тексте бэка приходит ЧИСЛО назначенных точек. */
+  const [archiveError, setArchiveError] = useState<string | undefined>(undefined);
 
   // Версии — новейшая сверху.
   const versions = useMemo(() => {
@@ -145,6 +148,7 @@ export function ChecklistDetailPage() {
 
   function handleArchiveToggle() {
     void (async () => {
+      setArchiveError(undefined);
       try {
         await updateMutation.mutateAsync({
           id: checklist.id,
@@ -153,6 +157,18 @@ export function ChecklistDetailPage() {
         toast.success(checklist.archived ? 'Чек-лист восстановлен' : 'Чек-лист архивирован');
         setArchiveOpen(false);
       } catch (err) {
+        /* Wave 24 (D78): архивация чек-листа, назначенного точкам, отвергается — эффекта нет,
+         * чек-лист остаётся живым. Показываем СЕРВЕРНЫЙ текст: в нём количество точек, а
+         * словарного эквивалента с числом не существует (поэтому кода нет в CODE_MESSAGES). */
+        const apiErr = parseApiError(err);
+        if (apiErr.code === 'CHECKLIST_ASSIGNED_TO_POINTS') {
+          setArchiveError(
+            isUsableServerMessage(apiErr.message)
+              ? (apiErr.message as string)
+              : 'Чек-лист назначен точкам. Сначала переназначьте точки на другой чек-лист',
+          );
+          return;
+        }
         toastApiError(err);
       }
     })();
@@ -274,16 +290,20 @@ export function ChecklistDetailPage() {
       <NewVersionDialog open={versionOpen} onOpenChange={setVersionOpen} checklist={checklist} />
       <ConfirmDialog
         open={archiveOpen}
-        onOpenChange={setArchiveOpen}
+        onOpenChange={(v) => {
+          setArchiveOpen(v);
+          if (!v) setArchiveError(undefined);
+        }}
         title={checklist.archived ? 'Восстановить чек-лист?' : 'Архивировать чек-лист?'}
         description={
           checklist.archived
             ? 'Чек-лист снова станет активным и доступным для назначения.'
-            : 'Чек-лист уйдёт в архив. История версий сохранится.'
+            : 'Чек-лист уйдёт в архив. История версий сохранится. Если он назначен точкам, архивация не пройдёт — сначала переназначьте эти точки на другой чек-лист.'
         }
         confirmLabel={checklist.archived ? 'Восстановить' : 'Архивировать'}
         destructive={!checklist.archived}
         loading={updateMutation.isPending}
+        error={archiveError}
         onConfirm={handleArchiveToggle}
       />
     </div>

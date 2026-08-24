@@ -111,6 +111,8 @@ export interface VisitDocument {
   docType: string;
   amountMinor: string;
   status: string;
+  /** Wave 23 (D77): документ принят без чек-листа. */
+  acceptedWithoutCheckup: boolean;
 }
 
 /** Полный визит (мутируемое поле — suspicious). */
@@ -127,6 +129,8 @@ export interface VisitFixture {
   syncStatus: SyncStatus;
   suspicious: boolean;
   geoWarning: boolean;
+  /** Wave 23 (D77): визит принят без обязательного чек-листа (ставит сервер, снять нельзя). */
+  checkupBypassed: boolean;
   entryGeo: GeoPoint;
   exitGeo: GeoPoint | null;
   photos: VisitPhoto[];
@@ -315,7 +319,7 @@ function buildPhotos(visitSeq: number, count: number): VisitPhoto[] {
 }
 
 /** Документы визита (продажа/возврат/оплата) по фиксированным суммам. */
-function buildDocuments(visitSeq: number, count: number): VisitDocument[] {
+function buildDocuments(visitSeq: number, count: number, bypassed: boolean): VisitDocument[] {
   const presets: Array<Pick<VisitDocument, 'docType' | 'amountMinor' | 'status'>> = [
     { docType: 'sale', amountMinor: '3500000', status: 'synced' },
     { docType: 'payment', amountMinor: '2000000', status: 'synced' },
@@ -324,7 +328,12 @@ function buildDocuments(visitSeq: number, count: number): VisitDocument[] {
   const out: VisitDocument[] = [];
   for (let i = 0; i < count; i += 1) {
     const p = presets[i % presets.length];
-    out.push({ id: `doc-${String(visitSeq).padStart(2, '0')}-${i + 1}`, ...p });
+    out.push({
+      id: `doc-${String(visitSeq).padStart(2, '0')}-${i + 1}`,
+      ...p,
+      // Обход чек-листа красит КАЖДЫЙ документ, принятый этим путём (см. checkupBypassed визита).
+      acceptedWithoutCheckup: bypassed,
+    });
   }
   return out;
 }
@@ -345,6 +354,8 @@ interface VisitSeed {
   docCount: number;
   /** exitGeo отсутствует (визит ещё открыт) — редкий случай. */
   noExit?: boolean;
+  /** Wave 23: визит принят без чек-листа. Дефолт — false. */
+  checkupBypassed?: boolean;
 }
 
 const visitSeeds: VisitSeed[] = [
@@ -357,6 +368,7 @@ const visitSeeds: VisitSeed[] = [
   { salesRepId: 'rep-02', pointId: 'pt-04', visitType: 'full', startHour: 8, durationSec: 1200, syncStatus: 'synced', suspicious: false, geoWarning: false, photoCount: 3, docCount: 2 },
   { salesRepId: 'rep-02', pointId: 'pt-03', visitType: 'light', startHour: 9, durationSec: 150, syncStatus: 'synced', suspicious: false, geoWarning: false, photoCount: 0, docCount: 0 },
   { salesRepId: 'rep-02', pointId: 'pt-04', visitType: 'repeat', startHour: 10, durationSec: 540, syncStatus: 'error', suspicious: true, geoWarning: false, photoCount: 1, docCount: 1 },
+  { salesRepId: 'rep-02', pointId: 'pt-04', visitType: 'full', startHour: 12, durationSec: 800, syncStatus: 'synced', suspicious: false, geoWarning: false, photoCount: 0, docCount: 2, checkupBypassed: true },
   { salesRepId: 'rep-02', pointId: 'pt-03', visitType: 'full', startHour: 11, durationSec: 1100, syncStatus: 'synced', suspicious: false, geoWarning: true, photoCount: 2, docCount: 2 },
   { salesRepId: 'rep-03', pointId: 'pt-05', visitType: 'full', startHour: 7, durationSec: 1450, syncStatus: 'synced', suspicious: false, geoWarning: false, photoCount: 3, docCount: 2 },
   { salesRepId: 'rep-03', pointId: 'pt-06', visitType: 'unplanned', startHour: 8, durationSec: 720, syncStatus: 'sending', suspicious: false, geoWarning: false, photoCount: 1, docCount: 0 },
@@ -416,12 +428,14 @@ function buildVisit(seed: VisitSeed, seq: number): VisitFixture {
     syncStatus: seed.syncStatus,
     suspicious: seed.suspicious,
     geoWarning: seed.geoWarning,
+    checkupBypassed: seed.checkupBypassed ?? false,
     entryGeo: geo.entry,
     exitGeo: seed.noExit ? null : geo.exit,
     photos: buildPhotos(seq, seed.photoCount),
     // light-визит → checklist: null (а не «магическая» версия 0); полный — версия 2 + ответы.
-    checklist: isLight ? null : { version: 2, answers: fullChecklistAnswers },
-    documents: buildDocuments(seq, seed.docCount),
+    // Обход чек-листа: чекап действительно не пройден — checklist null и фото нет (не пробел данных).
+    checklist: isLight || seed.checkupBypassed ? null : { version: 2, answers: fullChecklistAnswers },
+    documents: buildDocuments(seq, seed.docCount, seed.checkupBypassed ?? false),
   };
 }
 

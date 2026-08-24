@@ -1,6 +1,6 @@
 /**
- * Запуск браузерного MSW-воркера для доменов без живого бэка (Wave 5:
- * training/sync/audit — см. browserHandlers).
+ * Запуск браузерного MSW-воркера для доменов без живого бэка (см. browserHandlers).
+ * Набор пуст с 2026-08-24 (A24/A25 ушли на живой бэк) — тогда воркер не поднимается.
  *
  * Стратегия: моки включены ТОЛЬКО в dev и ТОЛЬКО при не выключенном флаге
  * `VITE_ENABLE_MSW` (по умолчанию ВКЛ). В проде функция — no-op (гард `import.meta.env.DEV`),
@@ -14,7 +14,9 @@ export async function enableMocking(): Promise<void> {
   // По умолчанию ВКЛ в dev; выключение — явным VITE_ENABLE_MSW=false.
   if (import.meta.env.VITE_ENABLE_MSW === 'false') return;
 
-  const { worker } = await import('./browser');
+  const { worker, hasBrowserHandlers } = await import('./browser');
+  // Мокать нечего — не регистрируем service worker вовсе.
+  if (!hasBrowserHandlers) return;
   await worker.start({
     // Живые эндпоинты :3100 проходят как есть (не мокаем их).
     onUnhandledRequest: 'bypass',

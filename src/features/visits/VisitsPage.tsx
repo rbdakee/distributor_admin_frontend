@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, FileText, Footprints, MapPinOff, ShieldAlert } from 'lucide-react';
+import { Camera, ClipboardX, FileText, Footprints, MapPinOff, ShieldAlert } from 'lucide-react';
 import type { ColumnDef } from '@tanstack/react-table';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -24,13 +24,19 @@ import { formatDateTime } from '@/lib/date';
 import { refLabel } from '@/lib/ref';
 import { useVisits } from './queries';
 import { VisitsList } from './components/VisitsList';
-import { formatDuration, repOptionsFrom, VISIT_TYPES, visitTypeLabel } from './lib';
+import {
+  CHECKUP_BYPASSED_HINT,
+  formatDuration,
+  repOptionsFrom,
+  VISIT_TYPES,
+  visitTypeLabel,
+} from './lib';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 const LIMIT = 50;
 const ALL = '__all__';
 
-/** A3 — Лента визитов. Фильтры (дата/ТП/тип/подозрительные) + таблица/карточки + пагинация. */
+/** A3 — Лента визитов. Фильтры (дата/ТП/тип/подозрительные/без чек-листа) + таблица/карточки + пагинация. */
 export function VisitsPage() {
   const navigate = useNavigate();
   const isDesktop = useMediaQuery('(min-width: 768px)');
@@ -41,6 +47,7 @@ export function VisitsPage() {
   const [salesRepId, setSalesRepId] = useState<string | undefined>(undefined);
   const [visitType, setVisitType] = useState<VisitType | undefined>(undefined);
   const [suspicious, setSuspicious] = useState<'true' | 'false' | undefined>(undefined);
+  const [checkupBypassed, setCheckupBypassed] = useState<'true' | 'false' | undefined>(undefined);
   const [page, setPage] = useState(1);
 
   function resetPageOn<T>(setter: (v: T) => void) {
@@ -56,8 +63,9 @@ export function VisitsPage() {
     if (salesRepId) p.salesRepId = salesRepId;
     if (visitType) p.visitType = visitType;
     if (suspicious) p.suspicious = suspicious;
+    if (checkupBypassed) p.checkupBypassed = checkupBypassed;
     return p;
-  }, [page, date, salesRepId, visitType, suspicious]);
+  }, [page, date, salesRepId, visitType, suspicious, checkupBypassed]);
 
   const { data, isLoading, isError, error, refetch, isFetching } = useVisits(params);
 
@@ -82,6 +90,7 @@ export function VisitsPage() {
     setSalesRepId(undefined);
     setVisitType(undefined);
     setSuspicious(undefined);
+    setCheckupBypassed(undefined);
     setPage(1);
   }
 
@@ -146,11 +155,20 @@ export function VisitsPage() {
         header: 'Пометки',
         cell: ({ row }) => {
           const v = row.original;
-          if (!v.suspicious && !v.geoWarning) {
+          if (!v.suspicious && !v.geoWarning && !v.checkupBypassed) {
             return <span className="text-xs text-muted-foreground">—</span>;
           }
           return (
             <div className="flex flex-wrap items-center gap-2">
+              {v.checkupBypassed && (
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-medium text-warning"
+                  title={CHECKUP_BYPASSED_HINT}
+                >
+                  <ClipboardX className="size-3.5" aria-hidden="true" />
+                  Без чек-листа
+                </span>
+              )}
               {v.suspicious && (
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
                   <ShieldAlert className="size-3.5" aria-hidden="true" />
@@ -249,6 +267,27 @@ export function VisitsPage() {
             <SelectItem value={ALL}>Все визиты</SelectItem>
             <SelectItem value="true">Только подозрительные</SelectItem>
             <SelectItem value="false">Без пометки</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="space-y-1.5 md:w-44">
+        <Label htmlFor="flt-bypass" className="md:sr-only">
+          Чек-лист
+        </Label>
+        <Select
+          value={checkupBypassed ?? ALL}
+          onValueChange={(v) =>
+            resetPageOn(setCheckupBypassed)(v === ALL ? undefined : (v as 'true' | 'false'))
+          }
+        >
+          <SelectTrigger id="flt-bypass">
+            <SelectValue placeholder="Чек-лист" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>Чек-лист: все</SelectItem>
+            <SelectItem value="true">Только без чек-листа</SelectItem>
+            <SelectItem value="false">Только с чек-листом</SelectItem>
           </SelectContent>
         </Select>
       </div>

@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CheckCircle2,
   ClipboardList,
+  ClipboardX,
   Footprints,
   Image as ImageIcon,
   LogIn,
@@ -32,7 +33,12 @@ import { refLabel } from '@/lib/ref';
 import { useAuthStore } from '@/features/auth/store';
 import { useVisit, useFlagVisit, useUnflagVisit } from './queries';
 import { PhotoThumb } from './components/PhotoThumb';
-import { formatChecklistValue, formatDuration, isLightVisit } from './lib';
+import {
+  CHECKUP_BYPASSED_HINT,
+  formatChecklistValue,
+  formatDuration,
+  isLightVisit,
+} from './lib';
 
 /** Карточка-секция карточки визита. */
 function Section({
@@ -134,6 +140,12 @@ export function VisitDetailPage() {
             Подозрительный
           </Badge>
         )}
+        {visit.checkupBypassed && (
+          <Badge tone="warning" title={CHECKUP_BYPASSED_HINT}>
+            <ClipboardX aria-hidden="true" />
+            Без чек-листа
+          </Badge>
+        )}
       </div>
       <p className="text-sm text-muted-foreground">{refLabel(visit.salesRep)}</p>
 
@@ -157,6 +169,15 @@ export function VisitDetailPage() {
       {light && (
         <div className="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           Облегчённый визит — без фото и ответов чек-листа.
+        </div>
+      )}
+
+      {/* Wave 23 (D77): чекап был обязателен, но ТП продавил приём документов.
+          Пустые чек-лист и фото у такого визита — не пробел данных: чекап действительно
+          не пройден, сервер его не фабрикует. Пометку нельзя снять — это факт из поля. */}
+      {visit.checkupBypassed && (
+        <div className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          {CHECKUP_BYPASSED_HINT}. Чек-лист и фото по такому визиту отсутствуют — это ожидаемо.
         </div>
       )}
 
@@ -202,7 +223,11 @@ export function VisitDetailPage() {
       <Section title={`Фото (${visit.photos.length})`} icon={ImageIcon}>
         {visit.photos.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {light ? 'Облегчённый визит — фото не делалось.' : 'Фото нет.'}
+            {light
+              ? 'Облегчённый визит — фото не делалось.'
+              : visit.checkupBypassed
+                ? 'Чек-лист не пройден — фото не сдавалось.'
+                : 'Фото нет.'}
           </p>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -224,7 +249,11 @@ export function VisitDetailPage() {
       >
         {!visit.checklist || visit.checklist.answers.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            {light ? 'Облегчённый визит — чек-лист не заполнялся.' : 'Ответы отсутствуют.'}
+            {light
+              ? 'Облегчённый визит — чек-лист не заполнялся.'
+              : visit.checkupBypassed
+                ? 'Чек-лист не пройден — документы приняты без него.'
+                : 'Ответы отсутствуют.'}
           </p>
         ) : (
           <dl className="divide-y">
@@ -258,6 +287,15 @@ export function VisitDetailPage() {
                   className="flex w-full flex-wrap items-center justify-between gap-2 py-2.5 text-left transition-colors hover:bg-accent/5"
                 >
                   <DocTypeBadge value={doc.docType as DocType} />
+                  {doc.acceptedWithoutCheckup && (
+                    <span
+                      className="inline-flex items-center gap-1 text-xs font-medium text-warning"
+                      title="Документ принят без чек-листа"
+                    >
+                      <ClipboardX className="size-3.5" aria-hidden="true" />
+                      Без чек-листа
+                    </span>
+                  )}
                   <span className="ml-auto tabular-nums text-sm font-medium">
                     {formatMinorToTenge(doc.amountMinor)}
                   </span>

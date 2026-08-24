@@ -85,6 +85,12 @@ export interface DocumentListItem {
   /** Срок оплаты (для продаж/заказов в рассрочку). */
   dueDate?: string | null;
   paymentMethod?: PaymentMethod | null;
+  /**
+   * Wave 23 (D77): документ принят без чек-листа (ТП продавил аварийным флагом).
+   * Ставит сервер, корректировкой не снимается; у `cash_refund_request` всегда `false`
+   * (создаётся вне визита). Фильтра по этому полю в ленте НЕТ — бэк вырежет его молча.
+   */
+  acceptedWithoutCheckup: boolean;
   [k: string]: unknown;
 }
 
@@ -113,6 +119,12 @@ export interface DocumentDetail {
   signature?: Signature | null;
   photos: DocPhoto[];
   statusHistory: StatusHistoryEntry[];
+  /**
+   * Wave 23 (D77): документ принят без чек-листа (ТП продавил аварийным флагом).
+   * Ставит сервер, корректировкой не снимается; у `cash_refund_request` всегда `false`
+   * (создаётся вне визита). Фильтра по этому полю в ленте НЕТ — бэк вырежет его молча.
+   */
+  acceptedWithoutCheckup: boolean;
   [k: string]: unknown;
 }
 

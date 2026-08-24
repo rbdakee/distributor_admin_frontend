@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ArrowLeft,
+  ClipboardX,
   CreditCard,
   FileText,
   History,
@@ -30,6 +31,7 @@ import { useAuthStore } from '@/features/auth/store';
 import { useDocument, useResendDocument } from './queries';
 import { RejectOrderDialog } from './RejectOrderDialog';
 import { DocumentCorrectDialog } from './DocumentCorrectDialog';
+import { DOC_BYPASS_HINT } from './lib';
 
 /** Карточка-секция карточки документа. */
 function Section({
@@ -123,6 +125,15 @@ export function DocumentDetailPage() {
       <p className="text-sm text-muted-foreground">
         {doc.salesRep.fullName} · {formatDateTime(doc.createdAt)}
       </p>
+
+      {/* Wave 23 (D77): документ принят в визите, где обязательный чекап не пройден.
+          Признак ставит сервер; корректировка документа его не снимает. */}
+      {doc.acceptedWithoutCheckup && (
+        <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning">
+          <ClipboardX className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{DOC_BYPASS_HINT}</span>
+        </div>
+      )}
 
       {/* Заказ исполняет ТП: объясняем отсутствие кнопки «отгрузить» явно. */}
       {awaitsRepDelivery && (

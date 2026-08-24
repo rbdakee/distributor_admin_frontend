@@ -32,6 +32,12 @@ interface ConfirmDialogProps {
   reasonPlaceholder?: string;
   /** Минимальная длина причины (после trim). По умолчанию 3. */
   reasonMinLength?: number;
+  /**
+   * Ошибка последней попытки подтверждения — показывается в диалоге и НЕ гасится сама.
+   * Нужна там, где серверный отказ несёт данные, которые пользователю надо прочитать
+   * (например число точек в `CHECKLIST_ASSIGNED_TO_POINTS`), — тост для этого коротковат.
+   */
+  error?: string;
   onConfirm: (reason?: string) => void;
 }
 
@@ -58,6 +64,7 @@ export function ConfirmDialog({
   reasonLabel = 'Основание',
   reasonPlaceholder,
   reasonMinLength = 3,
+  error,
   onConfirm,
 }: ConfirmDialogProps) {
   const [reason, setReason] = useState('');
@@ -95,6 +102,15 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
+
+        {error && (
+          <p
+            role="alert"
+            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          >
+            {error}
+          </p>
+        )}
 
         {withReason && (
           <div className="space-y-1.5">

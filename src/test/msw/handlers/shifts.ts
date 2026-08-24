@@ -41,6 +41,7 @@ function visitBrief(v: VisitFixture) {
     visitType: v.visitType,
     photoCount: v.photoCount,
     suspicious: v.suspicious,
+    checkupBypassed: v.checkupBypassed,
   };
 }
 

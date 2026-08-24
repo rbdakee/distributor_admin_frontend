@@ -31,6 +31,7 @@ function toListItem(v: VisitFixture) {
     syncStatus: v.syncStatus,
     suspicious: v.suspicious,
     geoWarning: v.geoWarning,
+    checkupBypassed: v.checkupBypassed,
   };
 }
 
@@ -48,7 +49,7 @@ function toCard(v: VisitFixture) {
 }
 
 export const visitsHandlers: RequestHandler[] = [
-  // GET /visits — лента с фильтрами date/salesRepId/pointId/visitType/suspicious + пагинация.
+  // GET /visits — фильтры date/salesRepId/pointId/visitType/suspicious/checkupBypassed + пагинация.
   http.get(`${A}/visits`, async ({ request }) => {
     await delay(300);
     const url = new URL(request.url);
@@ -56,6 +57,7 @@ export const visitsHandlers: RequestHandler[] = [
     const pointId = url.searchParams.get('pointId');
     const visitType = url.searchParams.get('visitType');
     const suspicious = url.searchParams.get('suspicious');
+    const checkupBypassed = url.searchParams.get('checkupBypassed');
     const date = url.searchParams.get('date');
 
     let rows = allVisits();
@@ -64,6 +66,9 @@ export const visitsHandlers: RequestHandler[] = [
     if (visitType) rows = rows.filter((v) => v.visitType === visitType);
     if (suspicious === 'true') rows = rows.filter((v) => v.suspicious);
     if (suspicious === 'false') rows = rows.filter((v) => !v.suspicious);
+    // Wave 23: 'false' — это фильтр «только обычные», а не «фильтра нет».
+    if (checkupBypassed === 'true') rows = rows.filter((v) => v.checkupBypassed);
+    if (checkupBypassed === 'false') rows = rows.filter((v) => !v.checkupBypassed);
     // Все сид-визиты на 2026-06-09; фильтр date оставляет их при совпадении префикса.
     if (date) rows = rows.filter((v) => v.startedAt.startsWith(date));
 

@@ -37,13 +37,17 @@ export const handlers: RequestHandler[] = [
 ];
 
 /**
- * Браузерный (dev) набор — ТОЛЬКО домены, у которых бэка ещё нет (Wave 5):
- * sync-monitor, audit. Всё остальное dev-фронт берёт с живого бэка (`API_BASE_URL`).
- * Снятие мока с готовых доменов выполнено в рамках live-wiring 2026-06-17
- * (см. handoffs/BACKEND_HANDOFF_live-wiring_2026-06-17.md); A30 «Касса компании»
- * снята с мока 2026-08-07, когда стенд с Wave 14 подтверждённо поднялся.
+ * Браузерный (dev) набор — домены, у которых бэка ещё нет. Всё остальное dev-фронт
+ * берёт с живого бэка (`API_BASE_URL`). Снятие мока с готовых доменов выполнено в рамках
+ * live-wiring 2026-06-17 (см. handoffs/BACKEND_HANDOFF_live-wiring_2026-06-17.md);
+ * A30 «Касса компании» снята с мока 2026-08-07, когда стенд с Wave 14 подтверждённо поднялся.
+ *
+ * **Сейчас набор ПУСТ — весь Admin Web живёт на бэке.** Последними ушли A24 «Монитор
+ * синхронизации» и A25 «Журнал аудита» (2026-08-24): `/admin/sync/monitor`, `/admin/sync/errors`,
+ * `/admin/sync/errors/:id/close` и `/admin/audit` есть на стенде, DTO совпадают с нашими типами
+ * поле в поле. На моках авто-закрытие ошибок (Wave 24, D79) и действие `visit.checkup_bypassed`
+ * (Wave 23) увидеть было нельзя.
+ *
+ * Полный набор `handlers` остаётся для node-окружения (vitest/jsdom) — фикстуры не выбрасываем.
  */
-export const browserHandlers: RequestHandler[] = [
-  ...syncHandlers, // GET /sync/monitor, /sync/errors, POST /sync/errors/:id/close — admin-монитора нет
-  ...auditHandlers, // GET /audit — отложен в Wave 5
-];
+export const browserHandlers: RequestHandler[] = [];

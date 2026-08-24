@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -136,9 +136,23 @@ export function PointFormPage() {
     },
   });
 
-  // Гидрация формы из карточки при редактировании.
+  /* Точка, для которой форма уже предзаполнена: повторный reset запрещён, иначе
+   * фоновый рефетч лукапа (например после CHECKLIST_NOT_FOUND) затёр бы правки. */
+  const prefilledFor = useRef<string | null>(null);
+
+  /**
+   * Предзаполнение формы карточкой точки.
+   *
+   * ⚠ Ждём загрузки ЛУКАПОВ: Radix Select запоминает подпись выбранного пункта в момент, когда
+   * значение выставлено, и не пересчитывает её, если совпадающий `SelectItem` появился позже.
+   * Сброс формы до прихода опций оставлял пикер на «Не назначен» при реально назначенном
+   * чек-листе — а форма шлёт `checkup` всегда, то есть сохранение снимало бы чек-лист с точки.
+   */
   useEffect(() => {
     if (!isEdit || !detail.data) return;
+    if (checklists.isLoading || reps.isLoading || supervisors.isLoading) return;
+    if (prefilledFor.current === detail.data.id) return;
+    prefilledFor.current = detail.data.id;
     const p = detail.data;
     const contact = getContact(p);
     reset({
@@ -157,7 +171,14 @@ export function PointFormPage() {
       checkupFrequencyDays:
         typeof p.checkupFrequencyDays === 'number' ? String(p.checkupFrequencyDays) : '',
     });
-  }, [isEdit, detail.data, reset]);
+  }, [
+    isEdit,
+    detail.data,
+    reset,
+    checklists.isLoading,
+    reps.isLoading,
+    supervisors.isLoading,
+  ]);
 
   /** Собирает DTO из значений формы (пустые строки → undefined; дни — строка→число). */
   function buildDto(values: FormValues): CreatePointDto {
@@ -176,13 +197,17 @@ export function PointFormPage() {
     const phone = values.contactPhone?.trim();
     if (name || phone) dto.contact = { ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
 
+    /* Чекап шлём ВСЕГДА — форма предзаполнена текущими значениями точки, поэтому объект
+     * описывает состояние целиком. Бэкенд разворачивает `checkup` в плоские поля через
+     * `?? null`, значит пустой объект = «чек-лист снят» — иначе выбранный пользователем
+     * вариант «Не назначен» молча ничего не делал бы (поле просто не уходило в патч).
+     * Побочного эффекта у повторной отправки ТОГО ЖЕ чек-листа нет: требование чекапа
+     * считается от последнего чекапа ПО ЭТОМУ чек-листу (D78), отдельного срока не хранится. */
     const freq = values.checkupFrequencyDays?.trim();
-    if (values.checklistId || freq) {
-      dto.checkup = {
-        ...(values.checklistId ? { checklistId: values.checklistId } : {}),
-        ...(freq ? { frequencyDays: Number(freq) } : {}),
-      };
-    }
+    dto.checkup = {
+      ...(values.checklistId ? { checklistId: values.checklistId } : {}),
+      ...(freq ? { frequencyDays: Number(freq) } : {}),
+    };
     return dto;
   }
 
@@ -231,6 +256,16 @@ export function PointFormPage() {
       navigate(savedId ? `/points/${savedId}` : '/points');
     } catch (err) {
       const apiErr = parseApiError(err);
+      /* Wave 24 (D78): чек-лист исчез или был заархивирован, пока форма была открыта —
+       * точка НЕ создана и НЕ пропатчена (проверка стоит до записи, частичного эффекта нет).
+       * Перезапрашиваем лукап, чтобы из пикера ушёл мёртвый вариант, и снимаем выбор. */
+      if (apiErr.code === 'CHECKLIST_NOT_FOUND') {
+        setValue('checklistId', undefined, { shouldDirty: false });
+        void checklists.refetch();
+        applyServerErrors(apiErr.errors ?? { checklistId: 'CHECKLIST_NOT_FOUND' });
+        toast.error('Чек-лист больше недоступен — выберите другой из обновлённого списка');
+        return;
+      }
       const hadFields = applyServerErrors(apiErr.errors);
       if (!hadFields) toastApiError(err);
     }

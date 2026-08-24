@@ -58,6 +58,8 @@ interface DocFixture {
   signaturePresent: boolean;
   photoCount: number;
   statusHistory: { status: string; at: string }[];
+  /** Wave 23 (D77): документ принят без чек-листа. Дефолт — false. */
+  acceptedWithoutCheckup?: boolean;
 }
 
 /** Сумма позиции = qty × priceMinor (BigInt, без float). */
@@ -341,6 +343,7 @@ export function toListItem(d: DocFixture): DocumentListItem {
     createdAt: d.createdAt,
     dueDate: d.dueDate ?? null,
     paymentMethod: d.paymentMethod ?? null,
+    acceptedWithoutCheckup: d.acceptedWithoutCheckup ?? false,
   };
 }
 
@@ -379,6 +382,7 @@ export function toDetail(d: DocFixture): DocumentDetail {
     signature: { present: d.signaturePresent, url: d.signaturePresent ? signatureUrl(d.id) : null },
     photos: buildPhotos(d.id, d.photoCount),
     statusHistory: d.statusHistory,
+    acceptedWithoutCheckup: d.acceptedWithoutCheckup ?? false,
   };
 }
 

@@ -65,6 +65,12 @@ export interface VisitListItem {
   syncStatus: SyncStatus;
   suspicious: boolean;
   geoWarning: boolean;
+  /**
+   * Wave 23 (D77): визит принят БЕЗ обязательного чек-листа — ТП продавил приём
+   * документов аварийным флагом. Ставит сервер, снять админской ручкой нельзя
+   * (в отличие от `suspicious`). Всегда присутствует, дефолт `false`.
+   */
+  checkupBypassed: boolean;
   [k: string]: unknown;
 }
 
@@ -98,6 +104,12 @@ export interface VisitDocument {
   docType: string;
   amountMinor: string;
   status: string;
+  /**
+   * Wave 23 (D77): этот документ принят без чек-листа. Из `checkupBypassed` визита НЕ
+   * выводится: чекап могли досдать позже (D76), и тогда соседний документ того же визита
+   * придёт с `false`.
+   */
+  acceptedWithoutCheckup: boolean;
   [k: string]: unknown;
 }
 
@@ -119,6 +131,12 @@ export interface VisitsListParams extends ListParams {
   visitType?: VisitType;
   /** Строка 'true'|'false' — как ждёт бэкенд/мок. */
   suspicious?: 'true' | 'false';
+  /**
+   * Wave 23: визиты с обходом чек-листа. Правила те же, что у `suspicious` (D52):
+   * `'false'` — это фильтр «только обычные», а НЕ «фильтра нет»; любое иное значение → 422.
+   * Не передан = все.
+   */
+  checkupBypassed?: 'true' | 'false';
 }
 
 /** Тело снятия пометки «подозрительный» (reason обязателен — иначе 422 REASON_REQUIRED). */
@@ -216,6 +234,8 @@ export interface ShiftVisitBrief {
   visitType: VisitType | null;
   photoCount: number;
   suspicious: boolean;
+  /** Wave 23 (D77) — паритет с `suspicious`: обход виден, не открывая карточку визита. */
+  checkupBypassed: boolean;
 }
 
 /** Деталь смены (GET /shifts/:id) = элемент + длительность + визиты. */

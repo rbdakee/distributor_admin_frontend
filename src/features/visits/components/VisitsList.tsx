@@ -1,11 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { Camera, FileText, MapPinOff, ShieldAlert } from 'lucide-react';
+import { Camera, ClipboardX, FileText, MapPinOff, ShieldAlert } from 'lucide-react';
 import type { VisitListItem } from '@/api/visits.api';
 import { VisitTypeBadge, SyncStatusBadge } from '@/components/status/badges';
 import { formatDateTime } from '@/lib/date';
 import { cn } from '@/lib/cn';
 import { refLabel } from '@/lib/ref';
-import { formatDuration } from '../lib';
+import { CHECKUP_BYPASSED_HINT, formatDuration } from '../lib';
 
 interface VisitsListProps {
   visits: VisitListItem[];
@@ -47,6 +47,15 @@ export function VisitsList({
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
                   <ShieldAlert className="size-3.5" aria-hidden="true" />
                   Подозрительный
+                </span>
+              )}
+              {v.checkupBypassed && (
+                <span
+                  className="inline-flex items-center gap-1 text-xs font-medium text-warning"
+                  title={CHECKUP_BYPASSED_HINT}
+                >
+                  <ClipboardX className="size-3.5" aria-hidden="true" />
+                  Без чек-листа
                 </span>
               )}
               {v.geoWarning && (
