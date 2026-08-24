@@ -154,3 +154,49 @@ export function validateDrafts(drafts: FieldDraft[]): string[] {
   });
   return errors;
 }
+
+/* ─────────────────────────── Типы фото версии (W25, D80) ─────────────────────────── */
+
+/**
+ * Лимиты входа `photoTypes[]` — зеркало серверных (`checklist-photo-type-limits.ts`,
+ * admin §3). Перечисления типов НЕТ: тип фото — свободная строка, имя снимка задаёт
+ * админ («Витрина», «Ценник»). Нарушение лимита сервер отбивает полевой `422`
+ * (`code: null`, причина в `errors.photoTypes`) — клиентская проверка ниже нужна,
+ * чтобы админ увидел причину до отправки формы.
+ */
+export const MAX_PHOTO_TYPES = 10;
+export const MAX_PHOTO_TYPE_LENGTH = 64;
+
+/**
+ * Причина, по которой тип фото нельзя добавить, или `null` если можно.
+ * `value` уже тримленный (краевые пробелы сервер снимает сам).
+ *
+ * ⚠ Сравнение на дубль — БЕЗ учёта регистра, сервер сравнивает С учётом
+ * (`Витрина` и `витрина` для него разные типы). Расхождение намеренное: фронт строже
+ * сервера (запрещаем то, что сервер бы пропустил, а не наоборот), а два типа,
+ * различающиеся только регистром, — это два обязательных снимка одного и того же.
+ */
+export function photoTypeIssue(value: string, existing: string[]): string | null {
+  if (!value) return 'Введите название снимка.';
+  if (value.length > MAX_PHOTO_TYPE_LENGTH) {
+    return `Название не длиннее ${MAX_PHOTO_TYPE_LENGTH} символов (сейчас ${value.length}).`;
+  }
+  if (existing.length >= MAX_PHOTO_TYPES) {
+    return `Не более ${MAX_PHOTO_TYPES} типов фото в версии.`;
+  }
+  const clash = existing.find((p) => p.toLowerCase() === value.toLowerCase());
+  if (clash) return `Тип «${clash}» уже добавлен.`;
+  return null;
+}
+
+/**
+ * Текст серверного отказа по `photoTypes` из карты `errors` — без технического префикса
+ * поля. Полевая `422` от `ValidationPipe` приходит с `code: null` и техническим
+ * `message`, поэтому словарь кодов и `serverMessage` для неё пусты: единственная
+ * человекочитаемая причина лежит в значении по ключу (admin §3).
+ */
+export function photoTypesErrorText(errors: Record<string, string> | undefined): string | undefined {
+  const raw = errors?.photoTypes;
+  if (!raw) return undefined;
+  return raw.replace(/^photoTypes:\s*/, '');
+}

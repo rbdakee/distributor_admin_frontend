@@ -19,7 +19,13 @@ import { AlertCircle, ListPlus, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { emptyFieldDraft, validateDrafts, type FieldDraft } from './lib';
+import {
+  MAX_PHOTO_TYPES,
+  emptyFieldDraft,
+  photoTypeIssue,
+  validateDrafts,
+  type FieldDraft,
+} from './lib';
 import { SortableFieldItem } from './fieldItems';
 
 interface ChecklistEditorProps {
@@ -45,6 +51,7 @@ export function ChecklistEditor({
   disabled,
 }: ChecklistEditorProps) {
   const [photoInput, setPhotoInput] = useState('');
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -85,17 +92,19 @@ export function ChecklistEditor({
   /* ─── Типы фото ─── */
   function addPhotoType() {
     const value = photoInput.trim();
-    if (!value) return;
-    if (photoTypes.some((p) => p.toLowerCase() === value.toLowerCase())) {
-      setPhotoInput('');
+    const issue = photoTypeIssue(value, photoTypes);
+    if (issue) {
+      setPhotoError(issue);
       return;
     }
     onPhotoTypesChange([...photoTypes, value]);
     setPhotoInput('');
+    setPhotoError(null);
   }
 
   function removePhotoType(index: number) {
     onPhotoTypesChange(photoTypes.filter((_, i) => i !== index));
+    setPhotoError(null);
   }
 
   return (
@@ -144,15 +153,27 @@ export function ChecklistEditor({
 
       {/* ─── Типы фото ─── */}
       <section className="space-y-2">
-        <Label htmlFor="checklist-photo-type">Типы фото</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="checklist-photo-type">Типы фото</Label>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {photoTypes.length} / {MAX_PHOTO_TYPES}
+          </span>
+        </div>
         <p className="text-xs text-muted-foreground">
-          Какие снимки ТП обязан приложить (например: «Витрина», «Ценник»).
+          Какие снимки ТП обязан приложить (например: «Витрина», «Ценник»). Название задаёте
+          сами — ТП увидит его как есть. Каждый тип обязателен: сколько типов, столько снимков
+          на каждом визите.
         </p>
         <div className="flex items-center gap-2">
+          {/* maxLength намеренно НЕ ставим: он молча обрезал бы вставку длинного названия —
+              перебор длины называет photoTypeIssue явным сообщением. */}
           <Input
             id="checklist-photo-type"
             value={photoInput}
-            onChange={(e) => setPhotoInput(e.target.value)}
+            onChange={(e) => {
+              setPhotoInput(e.target.value);
+              if (photoError) setPhotoError(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -160,7 +181,9 @@ export function ChecklistEditor({
               }
             }}
             placeholder="Например: Витрина"
-            disabled={disabled}
+            aria-invalid={Boolean(photoError)}
+            aria-describedby={photoError ? 'checklist-photo-type-error' : undefined}
+            disabled={disabled || photoTypes.length >= MAX_PHOTO_TYPES}
           />
           <Button
             type="button"
@@ -169,11 +192,28 @@ export function ChecklistEditor({
             className="shrink-0"
             aria-label="Добавить тип фото"
             onClick={addPhotoType}
-            disabled={disabled || !photoInput.trim()}
+            disabled={disabled || !photoInput.trim() || photoTypes.length >= MAX_PHOTO_TYPES}
           >
             <ListPlus />
           </Button>
         </div>
+
+        {photoError ? (
+          <p
+            id="checklist-photo-type-error"
+            className="flex items-start gap-1.5 text-xs text-destructive"
+            role="alert"
+          >
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            {photoError}
+          </p>
+        ) : (
+          photoTypes.length >= MAX_PHOTO_TYPES && (
+            <p className="text-xs text-muted-foreground">
+              Достигнут предел в {MAX_PHOTO_TYPES} типов — удалите лишний, чтобы добавить новый.
+            </p>
+          )
+        )}
 
         {photoTypes.length > 0 && (
           <ul className="flex flex-wrap gap-2 pt-1">

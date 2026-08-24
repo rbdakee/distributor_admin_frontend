@@ -3,10 +3,16 @@ import { toast } from 'sonner';
 import { History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ResponsiveDialog } from '@/components/adaptive/ResponsiveDialog';
-import { toastApiError } from '@/lib/errors';
+import { parseApiError, toastApiError } from '@/lib/errors';
 import type { Checklist, NewVersionDto } from '@/api/checklists.api';
 import { useCreateVersion } from './queries';
-import { draftToField, fieldToDraft, validateDrafts, type FieldDraft } from './lib';
+import {
+  draftToField,
+  fieldToDraft,
+  photoTypesErrorText,
+  validateDrafts,
+  type FieldDraft,
+} from './lib';
 import { ChecklistEditor } from './ChecklistEditor';
 
 interface NewVersionDialogProps {
@@ -52,6 +58,13 @@ export function NewVersionDialog({ open, onOpenChange, checklist }: NewVersionDi
       toast.success('Создана новая версия');
       onOpenChange(false);
     } catch (err) {
+      // Отказ по типам фото (W25, D80) — полевая 422 с `code: null` и техническим `message`:
+      // человекочитаемая причина есть только в `errors.photoTypes`, словарь кодов её не знает.
+      const photoTypesMessage = photoTypesErrorText(parseApiError(err).errors);
+      if (photoTypesMessage) {
+        toast.error(photoTypesMessage);
+        return;
+      }
       toastApiError(err);
     }
   }

@@ -30,6 +30,7 @@ import {
   draftToField,
   emptyFieldDraft,
   isUuid,
+  photoTypesErrorText,
   scopeNeedsRef,
   validateDrafts,
   type FieldDraft,
@@ -72,6 +73,9 @@ const headerSchema = z
   });
 
 type HeaderForm = z.infer<typeof headerSchema>;
+
+/** Поля формы, на которые допустимо сажать серверные полевые ошибки (см. applyFieldErrors). */
+const HEADER_FIELDS = ['title', 'refId', 'frequencyDays'] as const;
 
 function freqMode(frequencyDays: number | null): FrequencyMode {
   return frequencyDays != null && frequencyDays > 1 ? 'days' : 'visit';
@@ -191,7 +195,16 @@ export function ChecklistFormDialog({
       if (created?.id) navigate(`/checklists/${created.id}`);
     } catch (err) {
       const apiError = parseApiError(err);
-      const hadFieldErrors = applyFieldErrors(apiError.errors, setError);
+      // Отказ по типам фото (W25, D80) — полевая 422 с `code: null`: причина лежит ТОЛЬКО
+      // в `errors.photoTypes`, поля формы под неё нет (типы живут в ChecklistEditor).
+      const photoTypesMessage = photoTypesErrorText(apiError.errors);
+      if (photoTypesMessage) {
+        toast.error(photoTypesMessage);
+        return;
+      }
+      // Список полей обязателен: без него ключи не из формы (`fields`, `photoTypes`)
+      // садятся в никуда, а тост не показывается — кнопка молча не делает ничего.
+      const hadFieldErrors = applyFieldErrors(apiError.errors, setError, HEADER_FIELDS);
       if (!hadFieldErrors) toastApiError(err);
     }
   });
