@@ -42,6 +42,7 @@ import { toast } from 'sonner';
 import {
   ROLE_IDS,
   getUserFullName,
+  getFieldRoleLabel,
   getUserRoleLabel,
   getUserRoleName,
   getUserStatus,
@@ -54,6 +55,7 @@ import {
   useDeactivateUserMutation,
   useActivateUserMutation,
 } from './queries';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { CreateUserDialog } from './CreateUserDialog';
 import { EditUserDialog } from './EditUserDialog';
 import { AssignmentsDialog } from './AssignmentsDialog';
@@ -118,6 +120,9 @@ export function UsersPage() {
     });
   }, [usersQuery.data, search]);
 
+  /* Режим компании (Wave 26): в `unified` подроль не действует — в списке её не показываем. */
+  const { isUnified } = useFieldMode();
+
   const columns = useMemo<ColumnDef<User, unknown>[]>(
     () => [
       {
@@ -135,7 +140,22 @@ export function UsersPage() {
       {
         id: 'role',
         header: 'Роль',
-        cell: ({ row }) => getUserRoleLabel(row.original),
+        cell: ({ row }) => {
+          const u = row.original;
+          /* Подроль (Wave 26) показываем строкой под ролью и только у ТП: у веб-ролей её
+           * не бывает, а в едином режиме она хранится, но не действует. */
+          const showFieldRole = !isUnified && getUserRoleName(u) === 'sales_rep' && u.fieldRole;
+          return (
+            <div className="flex flex-col">
+              <span>{getUserRoleLabel(u)}</span>
+              {showFieldRole && (
+                <span className="text-xs text-muted-foreground">
+                  {getFieldRoleLabel(u.fieldRole)}
+                </span>
+              )}
+            </div>
+          );
+        },
       },
       {
         id: 'contact',
@@ -157,7 +177,7 @@ export function UsersPage() {
         cell: ({ row }) => <RowActions user={row.original} onAction={handleRowAction} />,
       },
     ],
-    [],
+    [isUnified],
   );
 
   function handleRowAction(action: RowAction, user: User) {

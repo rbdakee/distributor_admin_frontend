@@ -17,6 +17,7 @@ import {
 import { usersApi, ROLE_IDS, type User } from '@/api/users.api';
 import { checklistsApi } from '@/api/checklists.api';
 import type { ListParams, Paginated } from '@/api/types';
+import { documentKeys } from '@/features/documents/queries';
 
 /* ─────────────────────────── Ключи запросов ─────────────────────────── */
 
@@ -212,6 +213,25 @@ export function usePointLifecycle() {
       }
     },
     onSuccess: (_data, vars) => invalidate(vars.id),
+  });
+}
+
+/**
+ * A8/A33 — отказ по заявке с поля (Wave 27, D91). ТОЛЬКО admin, `reason` обязателен.
+ *
+ * Отдельно от `usePointLifecycle` намеренно: у остальных действий семейства нет каскада
+ * по чужим сущностям, а это одной транзакцией отклоняет ВСЕ открытые заказы точки —
+ * поэтому инвалидируем ещё и документы, иначе лента заказов покажет их «Новыми».
+ */
+export function useRejectPoint() {
+  const qc = useQueryClient();
+  const invalidate = useInvalidatePoints();
+  return useMutation<Point, unknown, { id: string; reason: string }>({
+    mutationFn: ({ id, reason }) => pointsApi.reject(id, { reason }),
+    onSuccess: (_data, { id }) => {
+      invalidate(id);
+      void qc.invalidateQueries({ queryKey: documentKeys.all });
+    },
   });
 }
 

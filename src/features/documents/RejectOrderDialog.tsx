@@ -62,7 +62,7 @@ export function RejectOrderDialog({ open, onOpenChange, doc }: RejectOrderDialog
       open={open}
       onOpenChange={onOpenChange}
       title="Отклонение заказа"
-      description="Отклонить можно, пока заказ «новый». Товар клиенту везёт ТП — офис заказ не отгружает."
+      description="Отклонить можно, пока заказ «новый». Товар клиенту везёт ТП — офис заказ не отгружает. Отклонение освободит место в кредитном лимите точки: открытые заказы его резервируют."
       footer={footer}
     >
       <div className="space-y-4 py-2">

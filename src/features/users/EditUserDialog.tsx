@@ -24,6 +24,7 @@ import {
   type UpdateUserDto,
   type User,
 } from '@/api/users.api';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { useUpdateUserMutation } from './queries';
 
 /** Редактируемые роли — узкий набор без `superadmin`/без широкого `Role`. */
@@ -44,9 +45,14 @@ const schema = z.object({
   email: z.string().optional(),
   phone: z.string().optional(),
   iin: z.string().optional(),
+  // Подроль ТП (Wave 26, D84); '' = «не задана», уходит на сервер как `null` (снять).
+  fieldRole: z.enum(['', 'expeditor', 'preseller']),
 });
 
 type FormValues = z.infer<typeof schema>;
+
+/** Сентинел пункта «подроль не задана» (Radix Select не принимает пустую строку). */
+const FIELD_ROLE_NONE = '__none__';
 
 interface EditUserDialogProps {
   open: boolean;
@@ -64,11 +70,25 @@ export function EditUserDialog({ open, onOpenChange, user }: EditUserDialogProps
     control,
     reset,
     setError,
+    watch,
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { fullName: '', role: 'sales_rep', email: '', phone: '', iin: '' },
+    defaultValues: {
+      fullName: '',
+      role: 'sales_rep',
+      email: '',
+      phone: '',
+      iin: '',
+      fieldRole: '',
+    },
   });
+
+  /* Режим компании (Wave 26): в `unified` подроль не действует — поле прячем. Значение
+   * при этом НЕ трогаем (ключ не уходит в патч), чтобы возврат в `split` его сохранил. */
+  const { isUnified } = useFieldMode();
+  const role = watch('role');
+  const isSalesRep = role === 'sales_rep';
 
   // Гидрация формы при открытии/смене пользователя.
   useEffect(() => {
@@ -83,6 +103,7 @@ export function EditUserDialog({ open, onOpenChange, user }: EditUserDialogProps
         email: user.email ?? '',
         phone: user.phone ?? '',
         iin: user.iin ?? '',
+        fieldRole: user.fieldRole ?? '',
       });
     }
   }, [open, user, reset]);
@@ -95,6 +116,10 @@ export function EditUserDialog({ open, onOpenChange, user }: EditUserDialogProps
       ...(values.email ? { email: values.email.trim() } : {}),
       ...(values.phone ? { phone: values.phone.trim() } : {}),
       ...(values.iin ? { iin: values.iin.trim() } : {}),
+      /* Подроль шлём ТОЛЬКО когда она вообще применима и видима: у веб-роли ключ
+       * означал бы 422, а в едином режиме поля на форме нет — значит и трогать нечего.
+       * '' → `null`: снять подроль безвредно и идемпотентно, гардом не отбивается. */
+      ...(isSalesRep && !isUnified ? { fieldRole: values.fieldRole || null } : {}),
     };
     try {
       await updateMutation.mutateAsync({ id: user.id, dto });
@@ -169,6 +194,39 @@ export function EditUserDialog({ open, onOpenChange, user }: EditUserDialogProps
               />
               <FieldError message={errors.role?.message} />
             </div>
+
+            {isSalesRep && !isUnified && (
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-field-role">Подроль</Label>
+                <Controller
+                  control={control}
+                  name="fieldRole"
+                  render={({ field }) => (
+                    <Select
+                      value={field.value || FIELD_ROLE_NONE}
+                      onValueChange={(v) => field.onChange(v === FIELD_ROLE_NONE ? '' : v)}
+                      disabled={busy}
+                    >
+                      <SelectTrigger id="edit-field-role" aria-invalid={Boolean(errors.fieldRole)}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={FIELD_ROLE_NONE}>Не задана (экспедитор)</SelectItem>
+                        <SelectItem value="expeditor">Экспедитор</SelectItem>
+                        <SelectItem value="preseller">Преселлер</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldError message={errors.fieldRole?.message} />
+                <p className="text-xs text-muted-foreground">
+                  Действует со следующего запроса устройства — перезаходить сотруднику не
+                  нужно. Правка заставит его телефон один раз пересинхронизироваться целиком,
+                  поэтому не меняйте подроли массово «на попробовать». Перевод в веб-роль
+                  подроль стирает.
+                </p>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="edit-email">Email</Label>

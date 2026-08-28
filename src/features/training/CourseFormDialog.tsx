@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toast } from 'sonner';
@@ -9,13 +9,23 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { FieldError } from '@/components/ui/field-error';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { applyFieldErrors, parseApiError, toastServerError } from '@/lib/errors';
 import type { TrainingCourse } from '@/api/training.api';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { useCreateCourse, useUpdateCourse } from './queries';
 
 const schema = z.object({
   title: z.string().trim().min(1, 'Введите название').max(255, 'Не длиннее 255 символов'),
   description: z.string().trim().max(2000, 'Не длиннее 2000 символов'),
+  // Аудитория (Wave 26, D89): «сброс к всем» — это значение 'all', а не null.
+  audience: z.enum(['all', 'expeditor', 'preseller']),
 });
 
 type CourseForm = z.infer<typeof schema>;
@@ -51,17 +61,26 @@ export function CourseFormDialog({
   const {
     register,
     handleSubmit,
+    control,
     reset,
     setError,
     formState: { errors },
   } = useForm<CourseForm>({
     resolver: zodResolver(schema),
-    defaultValues: { title: '', description: '' },
+    defaultValues: { title: '', description: '', audience: 'all' },
   });
+
+  /* Режим компании (Wave 26): в `unified` аудитория не фильтрует ничего — поле прячем
+   * и ключ не шлём, чтобы возврат в `split` сохранил выбранное значение. */
+  const { isUnified } = useFieldMode();
 
   useEffect(() => {
     if (!open) return;
-    reset({ title: course?.title ?? '', description: course?.description ?? '' });
+    reset({
+      title: course?.title ?? '',
+      description: course?.description ?? '',
+      audience: course?.audience ?? 'all',
+    });
   }, [open, course, reset]);
 
   const onSubmit = handleSubmit(async (values) => {
@@ -72,7 +91,11 @@ export function CourseFormDialog({
         await updateMutation.mutateAsync({
           id: course.id,
           // `null` — осознанный сброс описания (в отличие от «ключ не передан»).
-          dto: { title, description: description || null },
+          dto: {
+            title,
+            description: description || null,
+            ...(isUnified ? {} : { audience: values.audience }),
+          },
         });
         toast.success('Курс обновлён');
         onOpenChange(false);
@@ -81,13 +104,18 @@ export function CourseFormDialog({
       const created = await createMutation.mutateAsync({
         title,
         ...(description ? { description } : {}),
+        ...(isUnified ? {} : { audience: values.audience }),
       });
       toast.success('Курс создан — он в черновиках, ТП его пока не видит');
       onOpenChange(false);
       if (created?.id) onCreated?.(created.id);
     } catch (err) {
       const apiError = parseApiError(err);
-      const hadFieldErrors = applyFieldErrors(apiError.errors, setError, ['title', 'description']);
+      const hadFieldErrors = applyFieldErrors(apiError.errors, setError, [
+        'title',
+        'description',
+        'audience',
+      ]);
       // Лимит 50 курсов приходит как 422 VALIDATION — показываем ТЕКСТ БЭКЕНДА,
       // словарный «Действие недоступно в текущем статусе» здесь ничего не объясняет.
       // Тост нужен и когда полевая ошибка применилась: у лимита бэкенд кладёт
@@ -144,6 +172,32 @@ export function CourseFormDialog({
           />
           <FieldError message={errors.description?.message} />
         </div>
+
+        {!isUnified && (
+          <div className="space-y-1.5">
+            <Label htmlFor="course-audience">Аудитория</Label>
+            <Controller
+              control={control}
+              name="audience"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange} disabled={busy}>
+                  <SelectTrigger id="course-audience" aria-invalid={Boolean(errors.audience)}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Всем</SelectItem>
+                    <SelectItem value="expeditor">Экспедиторам</SelectItem>
+                    <SelectItem value="preseller">Преселлерам</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <FieldError message={errors.audience?.message} />
+            <p className="text-xs text-muted-foreground">
+              Кому курс виден в мобильной ленте. Смена аудитории прогресс обучения не стирает.
+            </p>
+          </div>
+        )}
       </form>
     </ResponsiveDialog>
   );

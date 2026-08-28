@@ -42,15 +42,11 @@ import { ChecklistEditor } from './ChecklistEditor';
 const SCOPE_VALUES = ASSIGNMENT_SCOPES as readonly [AssignmentScope, ...AssignmentScope[]];
 
 /** Каждый визит (0/1) vs раз в N дней. */
-type FrequencyMode = 'visit' | 'days';
-
 const headerSchema = z
   .object({
     title: z.string().trim().min(1, 'Введите название'),
     scope: z.enum(SCOPE_VALUES),
     refId: z.string().trim(),
-    frequencyMode: z.enum(['visit', 'days']),
-    frequencyDays: z.string().trim(),
   })
   .superRefine((v, ctx) => {
     if (scopeNeedsRef(v.scope)) {
@@ -60,37 +56,18 @@ const headerSchema = z
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['refId'], message: 'Некорректный UUID' });
       }
     }
-    if (v.frequencyMode === 'days') {
-      const n = Number(v.frequencyDays);
-      if (!Number.isInteger(n) || n < 2) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['frequencyDays'],
-          message: 'Минимум 2 дня',
-        });
-      }
-    }
   });
 
 type HeaderForm = z.infer<typeof headerSchema>;
 
 /** Поля формы, на которые допустимо сажать серверные полевые ошибки (см. applyFieldErrors). */
-const HEADER_FIELDS = ['title', 'refId', 'frequencyDays'] as const;
-
-function freqMode(frequencyDays: number | null): FrequencyMode {
-  return frequencyDays != null && frequencyDays > 1 ? 'days' : 'visit';
-}
+const HEADER_FIELDS = ['title', 'refId'] as const;
 
 function toFormValues(checklist?: Checklist | null): HeaderForm {
   return {
     title: checklist?.title ?? '',
     scope: checklist?.assignmentScope ?? 'all',
     refId: checklist?.assignmentRefId ?? '',
-    frequencyMode: checklist ? freqMode(checklist.frequencyDays) : 'visit',
-    frequencyDays:
-      checklist && checklist.frequencyDays != null && checklist.frequencyDays > 1
-        ? String(checklist.frequencyDays)
-        : '7',
   };
 }
 
@@ -100,7 +77,7 @@ interface ChecklistFormDialogProps {
   /**
    * Режим:
    * - `create` (по умолчанию): создаёт чек-лист целиком (заголовок + версия 1).
-   * - `edit`: правит ТОЛЬКО заголовок (title/assignment/frequency/archived), без вопросов.
+   * - `edit`: правит ТОЛЬКО заголовок (title/assignment/archived), без вопросов.
    */
   mode?: 'create' | 'edit';
   /** Редактируемый чек-лист (для `mode==='edit'`). */
@@ -151,7 +128,6 @@ export function ChecklistFormDialog({
   }, [open, checklist, isEdit, reset]);
 
   const scope = watch('scope');
-  const frequencyMode = watch('frequencyMode');
   const needsRef = scopeNeedsRef(scope);
 
   const busy = createMutation.isPending || updateMutation.isPending;
@@ -159,7 +135,6 @@ export function ChecklistFormDialog({
   const draftErrors = useMemo(() => (isEdit ? [] : validateDrafts(drafts)), [isEdit, drafts]);
 
   const onSubmit = handleSubmit(async (values) => {
-    const frequencyDays = values.frequencyMode === 'visit' ? 1 : Number(values.frequencyDays);
     const refId = needsRef ? values.refId.trim() : null;
 
     try {
@@ -168,7 +143,6 @@ export function ChecklistFormDialog({
         const dto: UpdateChecklistDto = {
           title: values.title.trim(),
           assignment: { scope: values.scope, refId },
-          frequencyDays,
         };
         await updateMutation.mutateAsync({ id: checklist.id, dto });
         toast.success('Чек-лист обновлён');
@@ -187,7 +161,6 @@ export function ChecklistFormDialog({
         photoTypes,
         // TODO(P2): подменить ручной ввод refId на пикер сущности (группа/точка/тип визита).
         assignment: { scope: values.scope, refId },
-        frequencyDays,
       };
       const created = await createMutation.mutateAsync(dto);
       toast.success('Чек-лист создан');
@@ -283,44 +256,6 @@ export function ChecklistFormDialog({
                 {...register('refId')}
               />
               <FieldError message={errors.refId?.message} />
-            </div>
-          )}
-        </div>
-
-        {/* Частота */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="checklist-freq-mode">Частота</Label>
-            <Controller
-              control={control}
-              name="frequencyMode"
-              render={({ field }) => (
-                <Select value={field.value} onValueChange={field.onChange} disabled={busy}>
-                  <SelectTrigger id="checklist-freq-mode">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="visit">Каждый визит</SelectItem>
-                    <SelectItem value="days">Раз в N дней</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            />
-          </div>
-
-          {frequencyMode === 'days' && (
-            <div className="space-y-1.5">
-              <Label htmlFor="checklist-freq-days">Период (дней)</Label>
-              <Input
-                id="checklist-freq-days"
-                inputMode="numeric"
-                className="tabular-nums"
-                placeholder="7"
-                aria-invalid={Boolean(errors.frequencyDays)}
-                disabled={busy}
-                {...register('frequencyDays')}
-              />
-              <FieldError message={errors.frequencyDays?.message} />
             </div>
           )}
         </div>

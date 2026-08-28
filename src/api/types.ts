@@ -24,6 +24,26 @@ export type CashRefundStatus = 'requested' | 'in_progress' | 'done' | 'rejected'
 /** Жизненный цикл точки (common §7.5). Отдельная ось — флаг `salesBlocked`. */
 export type PointStatus = 'new' | 'active' | 'suspended' | 'archived';
 
+/**
+ * Происхождение точки (common §7.5, Wave 27 D90): третья ось состояния точки, независимая
+ * от `pointStatus` и от блокировки. `field` + `pointStatus: 'new'` = заявка с поля, ждущая
+ * решения офиса. Ось неизменяема: подтверждённая заявка остаётся `field` навсегда.
+ */
+export type PointOrigin = 'office' | 'field';
+
+/**
+ * Подроль полевого сотрудника (Wave 26, D84). НЕ роль: `role` остался `sales_rep`, права и
+ * гварды не менялись. Действует только когда режим компании — `split`.
+ */
+export type FieldRole = 'expeditor' | 'preseller';
+
+/**
+ * Режим полевой работы компании (Wave 26, D84) — операционный ключ настроек A29.
+ * `split` — деление на экспедиторов и преселлеров действует (стандарт У ВСЕХ компаний);
+ * `unified` — деления нет, у компании один «общий ТП» со всем инструментарием.
+ */
+export type FieldMode = 'split' | 'unified';
+
 /** Причина блокировки продаж точки (common §7.6). */
 export type BlockReason = 'auto_debt' | 'auto_overdue' | 'auto_limit' | 'manual';
 

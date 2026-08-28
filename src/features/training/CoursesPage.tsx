@@ -40,7 +40,13 @@ import { toastApiError, toastServerError } from '@/lib/errors';
 import { useAuthStore } from '@/features/auth/store';
 import type { TrainingCourse, TrainingCourseStatus } from '@/api/training.api';
 import { useCourseAction, useReorderCourses, useTrainingCourses } from './queries';
-import { courseStatusLabel, courseStatusTone, MAX_COURSES } from './lib';
+import {
+  courseAudienceLabel,
+  courseStatusLabel,
+  courseStatusTone,
+  MAX_COURSES,
+} from './lib';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { CourseFormDialog } from './CourseFormDialog';
 import { SortableList } from './SortableList';
 import { SortableCard } from './SortableCard';
@@ -67,6 +73,8 @@ type CourseDialog =
  * суперадмин, для компании он невидим.
  */
 export function CoursesPage() {
+  /* Режим компании (Wave 26): в `unified` аудитория не действует — бейдж не рисуем. */
+  const { isUnified } = useFieldMode();
   const navigate = useNavigate();
   const role = getRole(useAuthStore((s) => s.user));
   const admin = isAdmin(role);
@@ -306,6 +314,9 @@ export function CoursesPage() {
                   <Badge tone={courseStatusTone(course.status)}>
                     {courseStatusLabel(course.status)}
                   </Badge>
+                  {!isUnified && courseAudienceLabel(course.audience) && (
+                    <Badge tone="neutral">{courseAudienceLabel(course.audience)}</Badge>
+                  )}
                 </div>
                 {course.description && (
                   <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">

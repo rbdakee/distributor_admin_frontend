@@ -39,6 +39,16 @@ import type { ListParams, Paginated } from './types';
 /** Статус курса: `draft` — ТП не видит; `published` — виден ТП. */
 export type TrainingCourseStatus = 'draft' | 'published';
 
+/**
+ * Аудитория курса компании (Wave 26, ADR D89): кому курс виден в мобильной ленте и в
+ * блоке обучения карточки сотрудника. Фильтрует ТОЛЬКО в режиме `split`; в `unified`
+ * поле хранится, но не действует — курсы видны всем.
+ *
+ * ⚠ Обязательность обучения аудиторией НЕ затрагивается: гейт `TRAINING_REQUIRED`
+ * считается по ПЛАТФОРМЕННОМУ курсу, курсы компании в него не входят.
+ */
+export type TrainingCourseAudience = 'all' | 'expeditor' | 'preseller';
+
 /** Элемент списка курсов (E1) и форма ответа create/patch/publish (без `lessons`). */
 export interface TrainingCourse {
   id: string;
@@ -46,6 +56,8 @@ export interface TrainingCourse {
   description: string | null;
   status: TrainingCourseStatus;
   order: number;
+  /** Аудитория (Wave 26); колонка NOT NULL, дефолт `all`. */
+  audience: TrainingCourseAudience;
   lessonsCount: number;
   createdAt?: string;
   updatedAt?: string;
@@ -82,6 +94,8 @@ export interface CreateTrainingCourseDto {
   title: string;
   description?: string;
   order?: number;
+  /** Аудитория (Wave 26); опционально, дефолт `all`. Значение вне списка → 422. */
+  audience?: TrainingCourseAudience;
 }
 
 /**
@@ -93,6 +107,12 @@ export interface UpdateTrainingCourseDto {
   title?: string;
   description?: string | null;
   order?: number;
+  /**
+   * Аудитория (Wave 26): настоящая частичность — без ключа не трогается.
+   * ⚠ `audience: null` → 422 (колонка NOT NULL): «сброс к всем» выражается значением
+   * `"all"`, как у `title`/`order`, а не `null` (в отличие от `description`).
+   */
+  audience?: TrainingCourseAudience;
 }
 
 /* ─────────────────────────── Уроки ─────────────────────────── */

@@ -26,9 +26,16 @@ import { formatMinorToTenge } from '@/lib/money';
 import { getRole, canDo } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import type { Point, PointsListParams } from '@/api/points.api';
-import type { PointStatus } from '@/api/types';
+import type { PointOrigin, PointStatus } from '@/api/types';
 import { usePoints, useSalesRepsLookup, useSupervisorsLookup } from './queries';
-import { buildUserNameMap, POINT_STATUSES, pointStatusLabel, toUserOptions } from './lib';
+import {
+  buildUserNameMap,
+  POINT_STATUSES,
+  pointOriginLabel,
+  pointStatusLabel,
+  toUserOptions,
+} from './lib';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { UserSelect, ALL_VALUE } from './UserSelect';
 
 const LIMIT = 50;
@@ -39,8 +46,20 @@ function debtCell(point: Point): string {
   return point.debtMinor != null ? formatMinorToTenge(String(point.debtMinor)) : '—';
 }
 
-/** A7 — Список точек. Фильтры + таблица/карточки + пагинация. */
-export function PointsPage() {
+interface PointsPageProps {
+  /**
+   * A33 «Заявки с поля» — тот же список с преднастроенным `?origin=field&status=new`.
+   *
+   * Уведомлений о новых заявках и счётчика на дашборде в системе НЕТ (follow-up бэкенда
+   * §4.1 (и)): виджеты дашборда скоупятся по `salesRepIds`, а у заявки в разделённом
+   * режиме эта ось пуста, и счётчик у супервайзера всегда показывал бы 0. Поэтому этот
+   * фильтр — единственный канал разбора, и пункт меню обязан быть на видном месте.
+   */
+  fieldRequests?: boolean;
+}
+
+/** A7 — Список точек (и A33 «Заявки с поля»). Фильтры + таблица/карточки + пагинация. */
+export function PointsPage({ fieldRequests = false }: PointsPageProps = {}) {
   const navigate = useNavigate();
   const role = getRole(useAuthStore((s) => s.user));
   const canCreate = canDo('points.lifecycle', role); // создание точки — admin
@@ -49,7 +68,11 @@ export function PointsPage() {
   /* ─── Состояние фильтров ─── */
   const [search, setSearch] = useState('');
   const [region, setRegion] = useState('');
-  const [status, setStatus] = useState<PointStatus | undefined>(undefined);
+  const [status, setStatus] = useState<PointStatus | undefined>(
+    fieldRequests ? 'new' : undefined,
+  );
+  /* На A33 ось происхождения зафиксирована и контролом не управляется. */
+  const [origin, setOrigin] = useState<PointOrigin | undefined>(undefined);
   const [supervisorId, setSupervisorId] = useState<string | undefined>(undefined);
   const [salesRepId, setSalesRepId] = useState<string | undefined>(undefined);
   const [hasDebt, setHasDebt] = useState(false);
@@ -62,6 +85,9 @@ export function PointsPage() {
       setPage(1);
     };
   }
+
+  /* Режим компании (Wave 26): в `unified` колонки преселлера нет, «Экспедитор» снова «ТП». */
+  const { isUnified } = useFieldMode();
 
   const reps = useSalesRepsLookup();
   const supervisors = useSupervisorsLookup();
@@ -80,8 +106,10 @@ export function PointsPage() {
     if (supervisorId) p.supervisorId = supervisorId;
     if (salesRepId) p.salesRepId = salesRepId;
     if (hasDebt) p.hasDebt = true;
+    const effectiveOrigin = fieldRequests ? 'field' : origin;
+    if (effectiveOrigin) p.origin = effectiveOrigin;
     return p;
-  }, [page, search, region, status, supervisorId, salesRepId, hasDebt]);
+  }, [page, search, region, status, supervisorId, salesRepId, hasDebt, origin, fieldRequests]);
 
   const { data, isLoading, isError, error, refetch, isFetching } = usePoints(params);
   const points = data?.data ?? [];
@@ -89,7 +117,8 @@ export function PointsPage() {
   function resetFilters() {
     setSearch('');
     setRegion('');
-    setStatus(undefined);
+    setOrigin(undefined);
+    setStatus(fieldRequests ? 'new' : undefined);
     setSupervisorId(undefined);
     setSalesRepId(undefined);
     setHasDebt(false);
@@ -138,11 +167,24 @@ export function PointsPage() {
       },
       {
         id: 'salesRep',
-        header: 'ТП',
+        header: isUnified ? 'ТП' : 'Экспедитор',
         cell: ({ row }) => (
           <span className="text-sm">{userName(row.original.salesRep, row.original.salesRepId)}</span>
         ),
       },
+      ...(isUnified
+        ? []
+        : [
+            {
+              id: 'preseller',
+              header: 'Преселлер',
+              cell: ({ row }) => (
+                <span className="text-sm">
+                  {userName(row.original.preseller, row.original.presellerId)}
+                </span>
+              ),
+            } as ColumnDef<Point, unknown>,
+          ]),
       {
         id: 'supervisor',
         header: 'Супервайзер',
@@ -152,14 +194,47 @@ export function PointsPage() {
           </span>
         ),
       },
-      {
-        id: 'debt',
-        header: 'Долг',
-        cell: ({ row }) => <span className="tabular-nums">{debtCell(row.original)}</span>,
-      },
+      /* На A33 «кто завёл» и комментарий важнее долга: это половина решения
+       * «подтвердить или отклонить». Колонку «есть ли заказ» бэкенд не отдаёт —
+       * она потребовала бы запроса на каждую строку списка (W27 §2). */
+      ...(fieldRequests
+        ? [
+            {
+              id: 'fieldAuthor',
+              header: 'Кто завёл',
+              cell: ({ row }) => (
+                <span className="text-sm">{row.original.fieldAuthor?.fullName ?? '—'}</span>
+              ),
+            } as ColumnDef<Point, unknown>,
+            {
+              id: 'fieldNote',
+              header: 'Комментарий',
+              cell: ({ row }) => (
+                <span className="text-sm text-muted-foreground">
+                  {row.original.fieldNote || '—'}
+                </span>
+              ),
+            } as ColumnDef<Point, unknown>,
+          ]
+        : [
+            {
+              id: 'origin',
+              header: 'Происхождение',
+              cell: ({ row }) => (
+                <span className="text-sm text-muted-foreground">
+                  {pointOriginLabel(row.original.origin)}
+                </span>
+              ),
+            } as ColumnDef<Point, unknown>,
+            {
+              id: 'debt',
+              header: 'Долг',
+              cell: ({ row }) => <span className="tabular-nums">{debtCell(row.original)}</span>,
+            } as ColumnDef<Point, unknown>,
+          ]),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [userNames],
+    [userNames, isUnified, fieldRequests],
   );
 
   /* ─── Карточка для <md ─── */
@@ -179,12 +254,28 @@ export function PointsPage() {
           ) : (
             <span className="text-destructive">Продажи заблокированы</span>
           ))}
-        {p.salesRepId && <span>ТП: {userName(p.salesRep, p.salesRepId)}</span>}
+        {p.salesRepId && (
+          <span>
+            {isUnified ? 'ТП' : 'Экспедитор'}: {userName(p.salesRep, p.salesRepId)}
+          </span>
+        )}
+        {!isUnified && p.presellerId && (
+          <span>Преселлер: {userName(p.preseller, p.presellerId)}</span>
+        )}
+        {p.origin === 'field' && <span>Заведена с поля</span>}
       </div>
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-muted-foreground">Долг</span>
-        <span className="tabular-nums">{debtCell(p)}</span>
-      </div>
+      {fieldRequests && (
+        <div className="space-y-0.5 text-xs text-muted-foreground">
+          <div>Кто завёл: {p.fieldAuthor?.fullName ?? '—'}</div>
+          {p.fieldNote && <div className="whitespace-pre-line">{p.fieldNote}</div>}
+        </div>
+      )}
+      {!fieldRequests && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">Долг</span>
+          <span className="tabular-nums">{debtCell(p)}</span>
+        </div>
+      )}
     </div>
   );
 
@@ -226,6 +317,29 @@ export function PointsPage() {
           </SelectContent>
         </Select>
       </div>
+
+      {!fieldRequests && (
+        <div className="space-y-1.5 md:w-44">
+          <Label htmlFor="flt-origin" className="md:sr-only">
+            Происхождение
+          </Label>
+          <Select
+            value={origin ?? STATUS_ALL}
+            onValueChange={(v) =>
+              resetPageOn(setOrigin)(v === STATUS_ALL ? undefined : (v as PointOrigin))
+            }
+          >
+            <SelectTrigger id="flt-origin">
+              <SelectValue placeholder="Происхождение" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={STATUS_ALL}>Любое происхождение</SelectItem>
+              <SelectItem value="office">{pointOriginLabel('office')}</SelectItem>
+              <SelectItem value="field">{pointOriginLabel('field')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       <div className="space-y-1.5 md:w-48">
         <Label htmlFor="flt-rep" className="md:sr-only">
@@ -273,14 +387,25 @@ export function PointsPage() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold sm:text-2xl">Точки</h1>
-        {canCreate && isDesktop && (
+        <h1 className="text-xl font-semibold sm:text-2xl">
+          {fieldRequests ? 'Заявки с поля' : 'Точки'}
+        </h1>
+        {canCreate && !fieldRequests && isDesktop && (
           <Button onClick={() => navigate('/points/new')}>
             <Plus />
             Создать точку
           </Button>
         )}
       </div>
+
+      {fieldRequests && (
+        <p className="text-sm text-muted-foreground">
+          Точки, заведённые полевыми сотрудниками с места. Решение принимается по одной
+          заявке в её карточке: подтвердить (дозаполнить и назначить экспедитора) или
+          отклонить с основанием. Уведомлений о новых заявках в системе нет — этот список
+          единственный канал разбора.
+        </p>
+      )}
 
       <FilterBar
         search={search}
@@ -298,10 +423,14 @@ export function PointsPage() {
       ) : points.length === 0 ? (
         <EmptyState
           icon={Store}
-          title="Точки не найдены"
-          hint="Измените фильтры или создайте новую точку."
+          title={fieldRequests ? 'Заявок нет' : 'Точки не найдены'}
+          hint={
+            fieldRequests
+              ? 'Новые заявки появятся здесь, как только полевой сотрудник заведёт точку с места.'
+              : 'Измените фильтры или создайте новую точку.'
+          }
           action={
-            canCreate ? (
+            canCreate && !fieldRequests ? (
               <Button onClick={() => navigate('/points/new')}>
                 <Plus />
                 Создать точку
@@ -330,7 +459,9 @@ export function PointsPage() {
       )}
 
       {/* Мобильный FAB создания (admin). */}
-      {canCreate && <Fab label="Создать точку" onClick={() => navigate('/points/new')} />}
+      {canCreate && !fieldRequests && (
+        <Fab label="Создать точку" onClick={() => navigate('/points/new')} />
+      )}
     </div>
   );
 }

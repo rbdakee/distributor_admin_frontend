@@ -1,4 +1,8 @@
-import type { TrainingCourseStatus, TrainingLessonVideo } from '@/api/training.api';
+import type {
+  TrainingCourseAudience,
+  TrainingCourseStatus,
+  TrainingLessonVideo,
+} from '@/api/training.api';
 
 /* ─────────────────────────── Курс: статус ─────────────────────────── */
 
@@ -10,6 +14,18 @@ export function courseStatusLabel(status: TrainingCourseStatus): string {
 /** Тон бейджа статуса: опубликованный курс виден ТП, черновик — нет. */
 export function courseStatusTone(status: TrainingCourseStatus): 'success' | 'neutral' {
   return status === 'published' ? 'success' : 'neutral';
+}
+
+/* ─────────────────────────── Курс: аудитория ─────────────────────────── */
+
+/**
+ * Подпись аудитории курса (Wave 26, D89). `all` подписи в UI не получает: «Всем» —
+ * это дефолт, и рисовать его бейджем рядом с каждым курсом только шумит.
+ */
+export function courseAudienceLabel(audience: TrainingCourseAudience | undefined): string | null {
+  if (audience === 'expeditor') return 'Экспедиторам';
+  if (audience === 'preseller') return 'Преселлерам';
+  return null;
 }
 
 /* ─────────────────────────── Лимиты контента (ADR D73) ───────────────────────────

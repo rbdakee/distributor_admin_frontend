@@ -1,6 +1,6 @@
 import { http } from './http';
 import { SETTINGS } from './endpoints';
-import type { ConfigSource } from './types';
+import type { ConfigSource, FieldMode } from './types';
 
 /**
  * Тонкий API-слой раздела «Системные настройки» (A29). ADMIN-only.
@@ -40,6 +40,12 @@ export interface SettingsOperational {
   geoTrackingIntervalSec: ConfigValue<number>;
   autoblockThresholds: ConfigValue<AutoblockThresholds>;
   kaspiEnabled: ConfigValue<boolean>;
+  /**
+   * Режим полевой работы (Wave 26, ADR D84). Стандарт У КАЖДОЙ компании — `split`
+   * (новым его даёт дефолт конфига, существующим — миграция), поэтому сброс ключа
+   * ВСЕГДА возвращает «Разделённый».
+   */
+  fieldMode: ConfigValue<FieldMode>;
 }
 
 /** Ответ GET/PATCH /settings: политика (read-only) + операционные параметры. */
@@ -63,6 +69,15 @@ export interface UpdateSettingsDto {
   geoTrackingIntervalSec?: number | null;
   autoblockThresholds?: AutoblockThresholds | null;
   kaspiEnabled?: boolean | null;
+  /**
+   * Режим полевой работы; `null` — сброс к стандарту (всегда `split`). Значение вне
+   * списка → `422 INVALID_CONFIG`, `errors: { fieldMode: 'INVALID_CONFIG' }`.
+   *
+   * ⚠ Переключение режима делает недействительным курсор синхронизации КАЖДОГО
+   * устройства ТП: следующий запрос получит `409 CURSOR_INVALID` и приложение сделает
+   * один полный pull вместо дельты. Уже назначенные подроли режим НЕ стирает.
+   */
+  fieldMode?: FieldMode | null;
 }
 
 /** Операционные ключи, которые можно сбросить к стандарту (`null`). */

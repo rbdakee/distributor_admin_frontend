@@ -26,7 +26,7 @@ import { toastApiError } from '@/lib/errors';
 import { getRole, isAdmin } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import { useSyncMonitor, useSyncErrors, useCloseSyncError } from './queries';
-import { entityTypeLabel } from './lib';
+import { entityTypeLabel, syncErrorHint } from './lib';
 
 const LIMIT = 50;
 
@@ -111,12 +111,18 @@ export function SyncMonitorPage() {
       {
         id: 'message',
         header: 'Ошибка',
-        cell: ({ row }) => (
-          <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
-            <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
-            {row.original.message ?? 'Ошибка синхронизации'}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const hint = syncErrorHint(row.original.message);
+          return (
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1.5 text-sm text-destructive">
+                <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                {row.original.message ?? 'Ошибка синхронизации'}
+              </span>
+              {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+            </div>
+          );
+        },
       },
       {
         id: 'status',

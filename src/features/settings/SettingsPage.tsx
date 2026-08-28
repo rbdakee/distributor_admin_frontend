@@ -10,6 +10,13 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { FieldError } from '@/components/ui/field-error';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -57,6 +64,8 @@ const operationalSchema = z.object({
     .refine((v) => v === '' || /^\d+$/.test(v), 'Некорректная сумма'),
   overdueDays: intString('Введите число дней'),
   kaspiEnabled: z.boolean(),
+  // Режим полевой работы (Wave 26, D84) — обычный операционный ключ-перечисление.
+  fieldMode: z.enum(['split', 'unified']),
 });
 
 type OperationalForm = z.infer<typeof operationalSchema>;
@@ -70,6 +79,7 @@ function toFormValues(data: SettingsResponse): OperationalForm {
     debtMinor: op.autoblockThresholds.value.debtMinor || '0',
     overdueDays: String(op.autoblockThresholds.value.overdueDays),
     kaspiEnabled: op.kaspiEnabled.value,
+    fieldMode: op.fieldMode.value,
   };
 }
 
@@ -247,6 +257,7 @@ function OperationalSection({
         overdueDays: Number(values.overdueDays),
       },
       kaspiEnabled: values.kaspiEnabled,
+      fieldMode: values.fieldMode,
     };
     try {
       await updateMutation.mutateAsync(dto);
@@ -386,6 +397,44 @@ function OperationalSection({
               </div>
             )}
           />
+        </SettingRow>
+
+        <SettingRow
+          label="Режим полевой работы"
+          source={op.fieldMode.source}
+          hint={
+            <>
+              «Разделённый» — роль ТП делится на экспедиторов (возят товар) и преселлеров
+              (только собирают заказы); «Единый» — деления нет, у всех ТП полный
+              инструментарий. Стандарт — «Разделённый», сброс возвращает его. Уже
+              назначенные подроли переключение режима <b>не стирает</b>.
+              {' '}
+              <b>Смена режима заставит каждое устройство ТП один раз пересинхронизироваться
+              целиком</b> — не переключайте «на попробовать».
+            </>
+          }
+          {...resetProps('fieldMode')}
+        >
+          <Controller
+            control={control}
+            name="fieldMode"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={field.onChange}
+                disabled={!canEdit || busy}
+              >
+                <SelectTrigger id="op-field-mode" className="md:w-80">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="split">Разделённый (экспедиторы и преселлеры)</SelectItem>
+                  <SelectItem value="unified">Единый (один общий ТП)</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
+          <FieldError message={errors.fieldMode?.message} />
         </SettingRow>
 
         {/*

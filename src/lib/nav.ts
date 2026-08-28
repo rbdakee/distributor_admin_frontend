@@ -15,6 +15,7 @@ import {
   Footprints,
   Camera,
   Map,
+  Inbox,
   Store,
   Route,
   Users,
@@ -84,6 +85,14 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Store,
     items: [
       { path: '/points', label: 'Список точек', icon: Store, roles: ['admin', 'supervisor'] },
+      /* A33 (Wave 27): единственный канал разбора заявок с поля — уведомлений и счётчика
+       * на дашборде нет, поэтому пункт стоит сразу за списком точек, а не в конце группы. */
+      {
+        path: '/point-requests',
+        label: 'Заявки с поля',
+        icon: Inbox,
+        roles: ['admin', 'supervisor'],
+      },
       { path: '/routes', label: 'Маршруты', icon: Route, roles: ['admin', 'supervisor'] },
     ],
   },

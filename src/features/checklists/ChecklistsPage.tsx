@@ -17,7 +17,7 @@ import { getRole, isAdmin } from '@/lib/scope';
 import { useAuthStore } from '@/features/auth/store';
 import type { Checklist, ChecklistsListParams } from '@/api/checklists.api';
 import { useChecklists } from './queries';
-import { assignmentScopeLabel, fieldsSummary, frequencyLabel } from './lib';
+import { assignmentScopeLabel, fieldsSummary } from './lib';
 import { ChecklistFormDialog } from './ChecklistFormDialog';
 
 const LIMIT = 50;
@@ -99,13 +99,6 @@ export function ChecklistsPage() {
       ),
     },
     {
-      id: 'frequency',
-      header: 'Частота',
-      cell: ({ row }) => (
-        <span className="text-sm">{frequencyLabel(row.original.frequencyDays)}</span>
-      ),
-    },
-    {
       id: 'version',
       header: 'Версия',
       cell: ({ row }) => (
@@ -123,7 +116,6 @@ export function ChecklistsPage() {
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>{assignmentScopeLabel(c.assignmentScope)}</span>
-        <span>{frequencyLabel(c.frequencyDays)}</span>
         <span>{versionSummary(c)}</span>
       </div>
     </div>

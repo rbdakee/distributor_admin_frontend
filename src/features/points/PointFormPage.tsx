@@ -32,6 +32,7 @@ import {
   useSupervisorsLookup,
   useChecklistsLookup,
 } from './queries';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { toUserOptions, getContact } from './lib';
 import { UserSelect } from './UserSelect';
 
@@ -64,10 +65,10 @@ const schema = z.object({
   contactName: z.string().optional(),
   contactPhone: z.string().optional(),
   salesRepId: z.string().optional(),
+  presellerId: z.string().optional(),
   supervisorId: z.string().optional(),
   defaultPaymentTermDays: optionalDays,
   checklistId: z.string().optional(),
-  checkupFrequencyDays: optionalDays,
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -80,6 +81,7 @@ const SERVER_FIELD_MAP: Record<string, keyof FormValues> = {
   lat: 'lat',
   lng: 'lng',
   salesRepId: 'salesRepId',
+  presellerId: 'presellerId',
   supervisorId: 'supervisorId',
   defaultPaymentTermDays: 'defaultPaymentTermDays',
   checklistId: 'checklistId',
@@ -97,6 +99,22 @@ export function PointFormPage() {
   const createMut = useCreatePoint();
   const updateMut = useUpdatePoint();
   const lifecycle = usePointLifecycle();
+
+  /* Режим компании (Wave 26, D84): в `unified` подроли не действуют, поле «Преселлер»
+   * на форме не показываем. Экран admin-only, поэтому чтение настроек здесь легально. */
+  const { isUnified } = useFieldMode();
+
+  /* Wave 27 (D90/D91): точка, заведённая с поля. `origin` неизменяем, поэтому признак
+   * остаётся верным и после подтверждения заявки. */
+  const isFieldPoint = detail.data?.origin === 'field';
+  /** Заявка, по которой решение ещё не принято, — экспедитор обязателен для подтверждения. */
+  const isPendingRequest = isFieldPoint && detail.data?.pointStatus === 'new';
+  /**
+   * Гард `activate` стоит на активации, а НЕ на PATCH: снять экспедитора с уже активной
+   * field-точки технически можно, и она останется активной без ответственного, а повторная
+   * активация отобьётся (follow-up бэкенда §4.1 (к)). Не даём очистить поле в этом случае.
+   */
+  const lockExpeditor = isFieldPoint && detail.data?.pointStatus === 'active';
 
   const reps = useSalesRepsLookup();
   const supervisors = useSupervisorsLookup();
@@ -129,10 +147,10 @@ export function PointFormPage() {
       contactName: '',
       contactPhone: '',
       salesRepId: undefined,
+      presellerId: undefined,
       supervisorId: undefined,
       defaultPaymentTermDays: '',
       checklistId: undefined,
-      checkupFrequencyDays: '',
     },
   });
 
@@ -164,12 +182,13 @@ export function PointFormPage() {
       contactName: contact.name ?? '',
       contactPhone: contact.phone ?? '',
       salesRepId: p.salesRepId ?? undefined,
+      /* Wave 27: у заявки с поля преселлер уже стоит автором — предзаполняем как есть,
+       * офис при подтверждении может сменить его на другого. */
+      presellerId: p.presellerId ?? undefined,
       supervisorId: p.supervisorId ?? undefined,
       defaultPaymentTermDays:
         typeof p.defaultPaymentTermDays === 'number' ? String(p.defaultPaymentTermDays) : '',
       checklistId: p.checklistId ?? undefined,
-      checkupFrequencyDays:
-        typeof p.checkupFrequencyDays === 'number' ? String(p.checkupFrequencyDays) : '',
     });
   }, [
     isEdit,
@@ -180,15 +199,32 @@ export function PointFormPage() {
     supervisors.isLoading,
   ]);
 
-  /** Собирает DTO из значений формы (пустые строки → undefined; дни — строка→число). */
+  /**
+   * Собирает DTO из значений формы (пустые строки → undefined; дни — строка→число).
+   *
+   * Закрепления и чекап используют ТРЁХЗНАЧНУЮ семантику бэкенда «ключа нет / null /
+   * значение». При СОЗДАНИИ снимать нечего, поэтому пустые поля просто не уходят; при
+   * РЕДАКТИРОВАНИИ очищенный пикер уходит как `null` — иначе «Не назначен» молча ничего
+   * не делал бы (ровно этот дефект жил у чекапа до Wave 26).
+   */
   function buildDto(values: FormValues): CreatePointDto {
     const dto: CreatePointDto = { name: values.name.trim() };
     if (values.address?.trim()) dto.address = values.address.trim();
     if (values.region?.trim()) dto.region = values.region.trim();
     if (typeof values.lat === 'number') dto.lat = values.lat;
     if (typeof values.lng === 'number') dto.lng = values.lng;
-    if (values.salesRepId) dto.salesRepId = values.salesRepId;
-    if (values.supervisorId) dto.supervisorId = values.supervisorId;
+
+    /* Три независимые оси закрепления: экспедитор (историческое имя `salesRepId`),
+     * преселлер (Wave 26, D86) и супервайзер. `null` = снять, и только в режиме правки. */
+    const assign = (key: 'salesRepId' | 'presellerId' | 'supervisorId', value?: string) => {
+      if (value) dto[key] = value;
+      else if (isEdit) dto[key] = null;
+    };
+    assign('salesRepId', values.salesRepId);
+    assign('supervisorId', values.supervisorId);
+    /* В едином режиме поля преселлера в форме нет — и трогать ось нельзя: значение
+     * хранится и снова заработает, если компанию вернут в разделённый режим. */
+    if (!isUnified) assign('presellerId', values.presellerId);
 
     const term = values.defaultPaymentTermDays?.trim();
     if (term) dto.defaultPaymentTermDays = Number(term);
@@ -197,17 +233,13 @@ export function PointFormPage() {
     const phone = values.contactPhone?.trim();
     if (name || phone) dto.contact = { ...(name ? { name } : {}), ...(phone ? { phone } : {}) };
 
-    /* Чекап шлём ВСЕГДА — форма предзаполнена текущими значениями точки, поэтому объект
-     * описывает состояние целиком. Бэкенд разворачивает `checkup` в плоские поля через
-     * `?? null`, значит пустой объект = «чек-лист снят» — иначе выбранный пользователем
-     * вариант «Не назначен» молча ничего не делал бы (поле просто не уходило в патч).
+    /* Чекап (Wave 26, D85) — ТРИ состояния, различаются НАЛИЧИЕМ ключа, а не наполнением
+     * объекта. `{}` теперь честная 422, поэтому «Не назначен» обязан давать ровно `null`.
      * Побочного эффекта у повторной отправки ТОГО ЖЕ чек-листа нет: требование чекапа
      * считается от последнего чекапа ПО ЭТОМУ чек-листу (D78), отдельного срока не хранится. */
-    const freq = values.checkupFrequencyDays?.trim();
-    dto.checkup = {
-      ...(values.checklistId ? { checklistId: values.checklistId } : {}),
-      ...(freq ? { frequencyDays: Number(freq) } : {}),
-    };
+    if (values.checklistId) dto.checkup = { checklistId: values.checklistId };
+    else if (isEdit) dto.checkup = null;
+
     return dto;
   }
 
@@ -237,6 +269,24 @@ export function PointFormPage() {
           return;
         } catch (actErr) {
           const apiErr = parseApiError(actErr);
+          /* Wave 27: заявку успели ОТКЛОНИТЬ в соседней вкладке — решение принимается под
+           * блокировкой строки, и «оживить» отклонённую заявку сервер не даст. Это штатный
+           * исход гонки, а не сбой: показываем актуальную карточку, а не красную ошибку. */
+          if (apiErr.status === 422 && apiErr.code === 'POINT_NOT_ACTIVE' && isFieldPoint) {
+            toast.info('Заявка уже отклонена — подтвердить её нельзя');
+            if (savedId) navigate(`/points/${savedId}`);
+            return;
+          }
+          /* Wave 27 (D91): у field-точки нельзя нажать «Подтвердить» без экспедитора —
+           * карта errors целится в `salesRepId`, подсвечиваем именно его. */
+          if (apiErr.status === 422 && apiErr.code === 'POINT_ASSIGNEE_REQUIRED') {
+            applyServerErrors(apiErr.errors ?? { salesRepId: 'POINT_ASSIGNEE_REQUIRED' });
+            toast.error(
+              'Точка сохранена, но не активирована: назначьте ответственного за точку (экспедитора)',
+            );
+            if (!isEdit && savedId) navigate(`/points/${savedId}/edit`, { replace: true });
+            return;
+          }
           // 422 POINT_REQUIRED_FIELDS → подсветить недостающие поля формы.
           if (apiErr.status === 422 && (apiErr.code === 'POINT_REQUIRED_FIELDS' || apiErr.errors)) {
             const hadFields = applyServerErrors(apiErr.errors);
@@ -361,7 +411,10 @@ export function PointFormPage() {
           <h2 className="text-sm font-semibold text-muted-foreground">Закрепления</h2>
           <div className="grid gap-4 md:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="salesRepId">Торговый представитель</Label>
+              <Label htmlFor="salesRepId">
+                {isUnified ? 'Торговый представитель' : 'Экспедитор'}
+                {isPendingRequest && <span className="text-destructive"> *</span>}
+              </Label>
               <Controller
                 control={control}
                 name="salesRepId"
@@ -371,7 +424,8 @@ export function PointFormPage() {
                     value={field.value}
                     onChange={(v) => field.onChange(v)}
                     options={repOptions}
-                    placeholder="Выберите ТП"
+                    placeholder={isUnified ? 'Выберите ТП' : 'Выберите экспедитора'}
+                    withNone={!lockExpeditor}
                     loading={reps.isLoading}
                     disabled={busy}
                     aria-invalid={Boolean(errors.salesRepId)}
@@ -379,7 +433,44 @@ export function PointFormPage() {
                 )}
               />
               <FieldError message={errors.salesRepId?.message} />
+              {isPendingRequest && (
+                <p className="text-xs text-muted-foreground">
+                  Обязателен для подтверждения заявки: товар на точку возит экспедитор.
+                </p>
+              )}
+              {lockExpeditor && (
+                <p className="text-xs text-muted-foreground">
+                  Точка заведена с поля и уже активна — снять экспедитора нельзя.
+                </p>
+              )}
             </div>
+            {!isUnified && (
+              <div className="space-y-1.5">
+                <Label htmlFor="presellerId">Преселлер</Label>
+                <Controller
+                  control={control}
+                  name="presellerId"
+                  render={({ field }) => (
+                    <UserSelect
+                      id="presellerId"
+                      value={field.value}
+                      onChange={(v) => field.onChange(v)}
+                      options={repOptions}
+                      placeholder="Выберите преселлера"
+                      withNone
+                      loading={reps.isLoading}
+                      disabled={busy}
+                      aria-invalid={Boolean(errors.presellerId)}
+                    />
+                  )}
+                />
+                <FieldError message={errors.presellerId?.message} />
+                <p className="text-xs text-muted-foreground">
+                  Собирает заказы, но не возит товар. Ось независима от экспедитора — у точки
+                  штатно бывают оба.
+                </p>
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="supervisorId">Супервайзер</Label>
               <Controller
@@ -392,6 +483,7 @@ export function PointFormPage() {
                     onChange={(v) => field.onChange(v)}
                     options={supervisorOptions}
                     placeholder="Выберите супервайзера"
+                    withNone
                     loading={supervisors.isLoading}
                     disabled={busy}
                     aria-invalid={Boolean(errors.supervisorId)}
@@ -447,18 +539,10 @@ export function PointFormPage() {
                 )}
               />
               <FieldError message={errors.checklistId?.message} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="checkupFrequencyDays">Частота (дней)</Label>
-              <Input
-                id="checkupFrequencyDays"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                disabled={busy}
-                {...register('checkupFrequencyDays')}
-              />
-              <FieldError message={errors.checkupFrequencyDays?.message} />
+              <p className="text-xs text-muted-foreground">
+                Обязательный чекап — раз в календарный день на точку; отдельной частоты
+                больше нет. «Не назначен» снимает чек-лист с точки.
+              </p>
             </div>
           </div>
         </section>

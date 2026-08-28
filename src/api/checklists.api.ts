@@ -42,7 +42,11 @@ export interface ChecklistVersion {
 
 /**
  * Карточка чек-листа (список и ответ create/version/patch).
- * Заголовок (title/assignment/frequency) живёт в самой карточке; контент — в версии.
+ * Заголовок (title/assignment) живёт в самой карточке; контент — в версии.
+ *
+ * Wave 26 (ADR D85): `frequencyDays` УДАЛЁН из контракта и дропнут из БД. Поле было
+ * мёртвым с рождения — гейт `visit_start` читал только частоту точки и частоту
+ * чек-листа не читал никогда. Обязательный чекап теперь «раз в календарный день».
  */
 export interface Checklist {
   id: string;
@@ -50,8 +54,6 @@ export interface Checklist {
   title: string;
   assignmentScope: AssignmentScope;
   assignmentRefId: string | null;
-  /** Периодичность в днях; `null` — «каждый визит» (бэкенд может вернуть null). */
-  frequencyDays: number | null;
   /** Id текущей версии; `null`, если версия ещё не зафиксирована. */
   currentVersionId: string | null;
   archived: boolean;
@@ -78,7 +80,6 @@ export interface CreateChecklistDto {
   fields: ChecklistField[];
   photoTypes: string[];
   assignment: Assignment;
-  frequencyDays: number;
 }
 
 /** Тело создания НОВОЙ версии (title/assignment не трогаются). */
@@ -98,7 +99,6 @@ export interface NewVersionDto {
 export interface UpdateChecklistDto {
   title?: string;
   assignment?: Assignment;
-  frequencyDays?: number;
   archived?: boolean;
 }
 

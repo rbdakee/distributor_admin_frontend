@@ -33,7 +33,13 @@ import {
   useTrainingCourse,
   useUpdateLesson,
 } from './queries';
-import { courseStatusLabel, courseStatusTone, MAX_LESSONS } from './lib';
+import {
+  courseAudienceLabel,
+  courseStatusLabel,
+  courseStatusTone,
+  MAX_LESSONS,
+} from './lib';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { CourseFormDialog } from './CourseFormDialog';
 import { LessonFormDialog } from './LessonFormDialog';
 import { SortableList } from './SortableList';
@@ -54,6 +60,8 @@ type CourseDetailDialog =
  * не видит, но автор должен видеть — иначе урок пропадает без следа.
  */
 export function CourseDetailPage() {
+  /* Режим компании (Wave 26): в `unified` аудитория не действует — бейдж не рисуем. */
+  const { isUnified } = useFieldMode();
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const role = getRole(useAuthStore((s) => s.user));
@@ -133,6 +141,9 @@ export function CourseDetailPage() {
           {course.title}
         </h1>
         <Badge tone={courseStatusTone(course.status)}>{courseStatusLabel(course.status)}</Badge>
+        {!isUnified && courseAudienceLabel(course.audience) && (
+          <Badge tone="neutral">{courseAudienceLabel(course.audience)}</Badge>
+        )}
       </div>
 
       {course.description && (

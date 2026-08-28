@@ -19,6 +19,13 @@ interface UserSelectProps {
   /** Показать опцию «Все» (для фильтров). */
   withAll?: boolean;
   allLabel?: string;
+  /**
+   * Показать опцию «Не назначен» (для ФОРМ): выбор снимает закрепление.
+   * Wave 26 (D86): «снятие — очистка поля», а выразить очистку было нечем — в форме
+   * точки пикер без этой опции не давал снять уже назначенного сотрудника.
+   */
+  withNone?: boolean;
+  noneLabel?: string;
   disabled?: boolean;
   loading?: boolean;
   id?: string;
@@ -28,8 +35,11 @@ interface UserSelectProps {
 }
 
 /**
- * Селект пользователя (ТП/супервайзер) по списку опций {id,label}.
- * Для фильтров — `withAll` добавляет «Все». При выборе «Все» наружу уходит `undefined`.
+ * Селект пользователя (ТП/супервайзер/преселлер) по списку опций {id,label}.
+ *
+ * Для фильтров — `withAll` добавляет «Все», для форм — `withNone` добавляет «Не назначен».
+ * Оба пункта делят один сентинел и отдают наружу `undefined` (Radix Select не принимает
+ * пустую строку как value); различаются только подписью и смыслом на вызывающей стороне.
  */
 export function UserSelect({
   value,
@@ -38,13 +48,16 @@ export function UserSelect({
   placeholder,
   withAll = false,
   allLabel = 'Все',
+  withNone = false,
+  noneLabel = 'Не назначен',
   disabled,
   loading,
   id,
   'aria-invalid': ariaInvalid,
   emptyLabel = 'Нет данных',
 }: UserSelectProps) {
-  const current = value && value.length > 0 ? value : withAll ? ALL_VALUE : undefined;
+  const hasEmptyItem = withAll || withNone;
+  const current = value && value.length > 0 ? value : hasEmptyItem ? ALL_VALUE : undefined;
 
   return (
     <Select
@@ -57,11 +70,12 @@ export function UserSelect({
       </SelectTrigger>
       <SelectContent>
         {withAll && <SelectItem value={ALL_VALUE}>{allLabel}</SelectItem>}
-        {/* Пустой список без «Все»: показываем заглушку вместо пустой панели */}
-        {!withAll && loading && (
+        {withNone && !withAll && <SelectItem value={ALL_VALUE}>{noneLabel}</SelectItem>}
+        {/* Пустой список без служебного пункта: заглушка вместо пустой панели */}
+        {!hasEmptyItem && loading && (
           <div className="px-3 py-2 text-sm text-muted-foreground">Загрузка…</div>
         )}
-        {!withAll && !loading && options.length === 0 && (
+        {!hasEmptyItem && !loading && options.length === 0 && (
           <div className="px-3 py-2 text-sm text-muted-foreground">{emptyLabel}</div>
         )}
         {options.map((opt) => (

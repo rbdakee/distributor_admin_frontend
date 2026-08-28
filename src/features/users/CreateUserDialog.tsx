@@ -20,6 +20,7 @@ import {
 import { applyFieldErrors, parseApiError, toastApiError } from '@/lib/errors';
 import { getFieldErrorMessage } from '@/lib/error-messages';
 import { getUserFullName, type CreateUserDto, type User } from '@/api/users.api';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import {
   useCreateUserMutation,
   usePointsLookupQuery,
@@ -42,6 +43,8 @@ const schema = z
     iin: z.string().optional(),
     supervisorId: z.string().optional(),
     pointIds: z.array(z.string()).optional(),
+    // Подроль ТП (Wave 26, D84); '' = не назначать (уходит как отсутствие ключа).
+    fieldRole: z.enum(['', 'expeditor', 'preseller']).optional(),
     // web
     email: z.string().optional(),
     webRole: z.enum(['admin', 'supervisor', 'warehouse']).optional(),
@@ -71,6 +74,9 @@ const schema = z
   });
 
 type FormValues = z.infer<typeof schema>;
+
+/** Сентинел пункта «подроль не задана» (Radix Select не принимает пустую строку). */
+const FIELD_ROLE_NONE = '__none__';
 
 const WEB_ROLE_OPTIONS: { value: 'admin' | 'supervisor' | 'warehouse'; label: string }[] = [
   { value: 'admin', label: 'Администратор' },
@@ -104,6 +110,7 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
       iin: '',
       supervisorId: '',
       pointIds: [],
+      fieldRole: '',
       email: '',
       webRole: undefined,
     },
@@ -111,6 +118,10 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
 
   const accountType = watch('accountType') as AccountType;
   const isSalesRep = accountType === 'sales_rep';
+  /* Режим компании (Wave 26): в `unified` подроли не действуют — поле не показываем.
+   * Диалог живёт на A28, экран admin-only, поэтому чтение настроек здесь легально. */
+  const { isUnified } = useFieldMode();
+  const isPreseller = watch('fieldRole') === 'preseller';
 
   // Подгружаем справочники только когда нужны (ТП-режим и диалог открыт).
   const supervisorsQuery = useSupervisorsQuery(open && isSalesRep);
@@ -132,6 +143,7 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
         iin: '',
         supervisorId: '',
         pointIds: [],
+        fieldRole: '',
         email: '',
         webRole: undefined,
       });
@@ -146,8 +158,13 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
             fullName: values.fullName.trim(),
             phone: (values.phone ?? '').trim(),
             iin: (values.iin ?? '').trim(),
+            ...(values.fieldRole ? { fieldRole: values.fieldRole } : {}),
             ...(values.supervisorId ? { supervisorId: values.supervisorId } : {}),
-            ...(values.pointIds && values.pointIds.length ? { pointIds: values.pointIds } : {}),
+            /* Пикер точек скрыт у преселлера (§4.1): `pointIds` вешает точки как
+             * ЭКСПЕДИТОРА, и офис получил бы преселлера с пустым pull'ом. */
+            ...(values.pointIds && values.pointIds.length && !isPreseller
+              ? { pointIds: values.pointIds }
+              : {}),
           }
         : {
             role: values.webRole as 'admin' | 'supervisor' | 'warehouse',
@@ -304,6 +321,40 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
                   <FieldError message={errors.supervisorId?.message} />
                 </div>
 
+                {!isUnified && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="user-field-role">Подроль</Label>
+                    <Controller
+                      control={control}
+                      name="fieldRole"
+                      render={({ field }) => (
+                        <Select
+                          value={field.value || FIELD_ROLE_NONE}
+                          onValueChange={(v) => field.onChange(v === FIELD_ROLE_NONE ? '' : v)}
+                          disabled={busy}
+                        >
+                          <SelectTrigger id="user-field-role" aria-invalid={Boolean(errors.fieldRole)}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={FIELD_ROLE_NONE}>Не задана (экспедитор)</SelectItem>
+                            <SelectItem value="expeditor">Экспедитор</SelectItem>
+                            <SelectItem value="preseller">Преселлер</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <FieldError message={errors.fieldRole?.message} />
+                    <p className="text-xs text-muted-foreground">
+                      Экспедитор возит товар, преселлер только собирает заказы. Подроль
+                      действует со следующего запроса устройства — перезаходить сотруднику не
+                      нужно, но правка заставит его телефон один раз пересинхронизироваться
+                      целиком.
+                    </p>
+                  </div>
+                )}
+
+                {!isPreseller && (
                 <div className="space-y-1.5">
                   <Label>Точки (необязательно)</Label>
                   <Controller
@@ -346,6 +397,14 @@ export function CreateUserDialog({ open, onOpenChange }: CreateUserDialogProps) 
                     }}
                   />
                 </div>
+                )}
+                {isPreseller && (
+                  <p className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+                    Точки преселлеру назначаются в карточке точки (поле «Преселлер»): здесь
+                    они привязались бы как к экспедитору. До назначения точек список у
+                    преселлера будет пуст — это норма, а не сбой.
+                  </p>
+                )}
               </>
             ) : (
               <>

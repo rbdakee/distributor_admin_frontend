@@ -11,6 +11,7 @@ import {
   Archive,
   ShieldCheck,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -18,16 +19,20 @@ import { ConfirmDialog } from '@/components/feedback/ConfirmDialog';
 import { TableSkeleton } from '@/components/feedback/TableSkeleton';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { MiniMap } from '@/components/map/MiniMap';
+import { Badge } from '@/components/ui/badge';
 import { PointStatusBadge, BlockReasonBadge } from '@/components/status/badges';
+import { formatDateTime } from '@/lib/date';
 import { formatMinorToTenge } from '@/lib/money';
 import { parseApiError, toastApiError } from '@/lib/errors';
 import { getRole, canDo } from '@/lib/scope';
 import { unblockDescription } from '@/lib/block-reason';
 import { useAuthStore } from '@/features/auth/store';
 import type { Point } from '@/api/points.api';
-import { usePoint, usePointLifecycle } from './queries';
-import { getContact, hasCoords } from './lib';
+import { usePoint, usePointLifecycle, useRejectPoint } from './queries';
+import { getContact, hasCoords, fieldRequestStateLabel, isPendingFieldRequest } from './lib';
+import { useFieldMode } from '@/features/settings/settingsQueries';
 import { LimitDialog, type LimitDialogResult } from './dialogs/LimitDialog';
+import { RejectRequestDialog } from './dialogs/RejectRequestDialog';
 import { PointVisitsTab } from '@/features/visits/components/PointVisitsTab';
 import { PointPhotosTab } from '@/features/visits/components/PointPhotosTab';
 import { PointDocumentsTab } from '@/features/documents/components/PointDocumentsTab';
@@ -64,6 +69,10 @@ export function PointDetailPage() {
 
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [rejectOpen, setRejectOpen] = useState(false);
+  /* Режим компании (Wave 26): в `unified` второй оси закрепления нет. */
+  const { isUnified } = useFieldMode();
+  const rejectMut = useRejectPoint();
 
   if (isLoading) return <TableSkeleton rows={6} cols={2} />;
   if (isError || !data) return <ErrorState error={error} onRetry={() => refetch()} />;
@@ -85,6 +94,33 @@ export function PointDetailPage() {
       setDialog(null);
     } catch (err) {
       const apiErr = parseApiError(err);
+      /* Wave 27: заявку успели отклонить в соседней вкладке — решение принимается под
+       * блокировкой строки. Это штатный исход гонки: показываем актуальное состояние,
+       * а не красную ошибку. */
+      if (
+        vars.action === 'activate' &&
+        apiErr.status === 422 &&
+        apiErr.code === 'POINT_NOT_ACTIVE' &&
+        point.origin === 'field'
+      ) {
+        setDialog(null);
+        toast.info('Заявка уже отклонена — подтвердить её нельзя');
+        void refetch();
+        return;
+      }
+      /* Wave 27 (D91): у field-точки нет экспедитора — карта errors целится в
+       * `salesRepId`, но на карточке полей нет, поэтому ведём в форму. */
+      if (
+        vars.action === 'activate' &&
+        apiErr.status === 422 &&
+        apiErr.code === 'POINT_ASSIGNEE_REQUIRED'
+      ) {
+        setDialog(null);
+        toast.error('Назначьте ответственного за точку (экспедитора) перед подтверждением', {
+          action: { label: 'Редактировать', onClick: () => navigate(`/points/${point.id}/edit`) },
+        });
+        return;
+      }
       // activate с незаполненными полями → предложить перейти в редактирование.
       if (
         vars.action === 'activate' &&
@@ -120,7 +156,40 @@ export function PointDetailPage() {
     })();
   }
 
+  /**
+   * Отказ по заявке (`POST /points/:id/reject`). Ручка НЕ идемпотентна — это сознательное
+   * отличие от suspend/archive: повторное нажатие (двойной клик, ретрай по таймауту) даёт
+   * `422 POINT_NOT_FIELD_REQUEST`. Трактуем это как «уже отклонено» и показываем состояние,
+   * а не ошибку: скорее всего первый запрос прошёл. Тот же код приходит при проигрыше гонки
+   * встречному `activate` — снаружи это одно и то же «отклонять нечего».
+   */
+  function handleReject(reason: string) {
+    void (async () => {
+      try {
+        await rejectMut.mutateAsync({ id: point.id, reason });
+        toast.success('Заявка отклонена, открытые заказы точки отклонены');
+        setRejectOpen(false);
+      } catch (err) {
+        const apiErr = parseApiError(err);
+        if (apiErr.status === 422 && apiErr.code === 'POINT_NOT_FIELD_REQUEST') {
+          setRejectOpen(false);
+          toast.info('Решение по этой заявке уже принято');
+          void refetch();
+          return;
+        }
+        toastApiError(err);
+      }
+    })();
+  }
+
   const status = point.pointStatus;
+  const requestState = fieldRequestStateLabel(point);
+  const requestTone: 'warning' | 'success' | 'neutral' =
+    status === 'new' ? 'warning' : status === 'archived' ? 'neutral' : 'success';
+  /* Отклонять может ТОЛЬКО admin и только заявку, по которой решения ещё нет: block/unblock
+   * открыты супервайзеру, потому что обратимы, а отказ необратим и бьёт каскадом по
+   * заказам (W27 §4). Супервайзеру кнопку не показываем вовсе. */
+  const canReject = canManage && isPendingFieldRequest(point);
   const canActivate = status === 'new' || status === 'suspended';
   const canSuspend = status === 'active';
   const canArchive = status !== 'archived';
@@ -134,6 +203,9 @@ export function PointDetailPage() {
         </Button>
         <h1 className="min-w-0 flex-1 truncate text-xl font-semibold sm:text-2xl">{point.name}</h1>
         <PointStatusBadge status={status} />
+        {/* Отдельного статуса «отклонена» в системе нет: заявка уходит в `archived`, как
+            обычная архивация, и отличает её только запись в журнале аудита (W27 §4). */}
+        {requestState && <Badge tone={requestTone}>{requestState}</Badge>}
         {point.salesBlocked &&
           (point.blockReason ? (
             <BlockReasonBadge value={point.blockReason} />
@@ -158,7 +230,18 @@ export function PointDetailPage() {
               {canActivate && (
                 <Button variant="outline" size="sm" onClick={() => setDialog('activate')}>
                   <CheckCircle2 />
-                  Активировать
+                  {isPendingFieldRequest(point) ? 'Подтвердить заявку' : 'Активировать'}
+                </Button>
+              )}
+              {canReject && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-destructive"
+                  onClick={() => setRejectOpen(true)}
+                >
+                  <XCircle />
+                  Отклонить заявку
                 </Button>
               )}
               {canSuspend && (
@@ -197,6 +280,34 @@ export function PointDetailPage() {
         </div>
       )}
 
+      {/* Заявка с поля (Wave 27): автор и комментарий — половина решения «подтвердить или
+          отклонить», поэтому блок стоит НАД реквизитами и комментарий не обрезается. */}
+      {point.origin === 'field' && (
+        <section className="rounded-lg border bg-card p-4">
+          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">Заявка с поля</h2>
+          <dl className="divide-y">
+            {/* Автор ≠ текущий преселлер: закрепления офис штатно меняет прямо на
+                подтверждении, а автор неизменяем — разговаривать про точку нужно с ним. */}
+            <Field label="Кто завёл">
+              {point.fieldAuthor?.fullName ?? point.fieldAuthorId ?? '—'}
+            </Field>
+            <Field label="Когда">{point.createdAt ? formatDateTime(point.createdAt) : '—'}</Field>
+          </dl>
+          <div className="mt-3">
+            <p className="text-xs text-muted-foreground">Комментарий полевого сотрудника</p>
+            <p className="mt-1 whitespace-pre-line text-sm">
+              {point.fieldNote || <span className="text-muted-foreground">Не оставлен</span>}
+            </p>
+          </div>
+          {isPendingFieldRequest(point) && !point.salesRepId && (
+            <p className="mt-3 rounded-md border border-dashed p-2 text-xs text-muted-foreground">
+              Чтобы подтвердить заявку, назначьте экспедитора в форме редактирования: товар
+              на точку возит именно он.
+            </p>
+          )}
+        </section>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Реквизиты */}
         <section className="rounded-lg border bg-card p-4">
@@ -206,15 +317,15 @@ export function PointDetailPage() {
             <Field label="Регион">{point.region || '—'}</Field>
             <Field label="Контактное лицо">{contact.name || '—'}</Field>
             <Field label="Телефон">{contact.phone || '—'}</Field>
-            <Field label="Торговый представитель">
+            <Field label={isUnified ? 'Торговый представитель' : 'Экспедитор'}>
               {userName(point.salesRep, point.salesRepId)}
             </Field>
+            {!isUnified && (
+              <Field label="Преселлер">{userName(point.preseller, point.presellerId)}</Field>
+            )}
             <Field label="Супервайзер">{userName(point.supervisor, point.supervisorId)}</Field>
             <Field label="Срок оплаты по умолчанию">
               {point.defaultPaymentTermDays != null ? `${point.defaultPaymentTermDays} дн.` : '—'}
-            </Field>
-            <Field label="Частота чекапа">
-              {point.checkupFrequencyDays != null ? `${point.checkupFrequencyDays} дн.` : '—'}
             </Field>
             <Field label="Кредитный лимит">
               {point.creditLimitMinor != null
@@ -364,6 +475,15 @@ export function PointDetailPage() {
         pointId={point.id}
         loading={lifecycle.isPending}
         onConfirm={handleLimit}
+      />
+
+      <RejectRequestDialog
+        open={rejectOpen}
+        onOpenChange={setRejectOpen}
+        pointId={point.id}
+        pointName={point.name}
+        loading={rejectMut.isPending}
+        onConfirm={handleReject}
       />
     </div>
   );

@@ -47,6 +47,8 @@ export const pointArchive = (id: string) => `/points/${id}/archive`;
 export const pointBlock = (id: string) => `/points/${id}/block`;
 export const pointUnblock = (id: string) => `/points/${id}/unblock`;
 export const pointLimit = (id: string) => `/points/${id}/limit`;
+/** Отказ по заявке с поля (Wave 27, D91) — ТОЛЬКО admin, необратим, каскадом бьёт заказы. */
+export const pointReject = (id: string) => `/points/${id}/reject`;
 
 /* ─────────────────────────── Маршруты (A10) ─────────────────────────── */
 export const ROUTES = '/routes';

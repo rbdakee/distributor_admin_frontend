@@ -30,9 +30,16 @@ function lazyEl(node: ReactNode): ReactNode {
   return <Suspense fallback={<Fallback />}>{node}</Suspense>;
 }
 
-/** Роуты раздела «Точки и маршруты» (A7 список, A9 создание/редактирование, A8 карточка, A10 маршруты). */
+/**
+ * Роуты раздела «Точки и маршруты» (A7 список, A9 создание/редактирование, A8 карточка,
+ * A10 маршруты, A33 заявки с поля).
+ *
+ * A33 — та же `PointsPage` с преднастроенным `?origin=field&status=new`: отдельного
+ * контракта у экрана нет, это разрез того же списка точек (W27 §2).
+ */
 export const pointsRoutes: RouteObject[] = [
   { path: 'points', element: lazyEl(<PointsPage />) },
+  { path: 'point-requests', element: lazyEl(<PointsPage fieldRequests />) },
   { path: 'points/new', element: lazyEl(<PointFormPage />) },
   { path: 'points/:id', element: lazyEl(<PointDetailPage />) },
   { path: 'points/:id/edit', element: lazyEl(<PointFormPage />) },

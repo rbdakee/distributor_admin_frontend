@@ -19,7 +19,6 @@ import {
   assignmentScopeLabel,
   fieldTypeLabel,
   fieldsSummary,
-  frequencyLabel,
 } from './lib';
 import { ChecklistFormDialog } from './ChecklistFormDialog';
 import { NewVersionDialog } from './NewVersionDialog';
@@ -165,7 +164,7 @@ export function ChecklistDetailPage() {
           setArchiveError(
             isUsableServerMessage(apiErr.message)
               ? (apiErr.message as string)
-              : 'Чек-лист назначен точкам. Сначала переназначьте точки на другой чек-лист',
+              : 'Чек-лист назначен точкам. Сначала переназначьте эти точки на другой чек-лист или снимите чек-лист в карточке точки',
           );
           return;
         }
@@ -213,7 +212,6 @@ export function ChecklistDetailPage() {
               <span className="break-all font-mono text-xs">{checklist.assignmentRefId}</span>
             </Field>
           )}
-          <Field label="Частота">{frequencyLabel(checklist.frequencyDays)}</Field>
           <Field label="Текущая версия">
             {current ? `№${current.versionNumber}` : '—'}
           </Field>

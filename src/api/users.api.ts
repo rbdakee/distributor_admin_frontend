@@ -7,7 +7,7 @@ import {
   userActivate,
   userAssignments,
 } from './endpoints';
-import type { ListParams, Paginated, Role, UserStatus } from './types';
+import type { FieldRole, ListParams, Paginated, Role, UserStatus } from './types';
 
 /* ─────────────────────────── Доменные типы A28 ───────────────────────────
  * Источник: openapi-admin.json (schemas User / CreateAdminUserDto /
@@ -50,6 +50,13 @@ export interface User {
   createdAt?: string;
   updatedAt?: string;
   deletedAt?: string | null;
+  /**
+   * Подроль полевого сотрудника (Wave 26, ADR D84): `expeditor` | `preseller` | `null`.
+   * Приходит в списке, карточке и ответах мутаций. `null` = подроль не назначена; в
+   * режиме `split` эффективная подроль такого ТП — `expeditor` (подставлять этот дефолт
+   * в форму НЕ нужно: `null` и `expeditor` в базе различаются, а действуют одинаково).
+   */
+  fieldRole?: FieldRole | null;
   supervisedRepIds?: string[]; // набор закреплённых ТП (только в GET /users/:id)
   warehouseIds?: string[]; // набор закреплённых складов (только в GET /users/:id)
   [k: string]: unknown;
@@ -70,7 +77,18 @@ export interface CreateSalesRepDto {
   fullName: string;
   phone: string;
   iin: string;
+  /**
+   * Подроль (Wave 26, D84) — ТОЛЬКО у `sales_rep`; подроль веб-роли → `422 VALIDATION`
+   * с `errors: { fieldRole: 'VALIDATION' }`. Гард НЕ смотрит на режим компании: в
+   * `unified` значение принимается и хранится, просто не действует.
+   */
+  fieldRole?: FieldRole;
   supervisorId?: string;
+  /**
+   * ⚠ Проставляет точкам `salesRepId` (экспедитора) — ДАЖЕ когда создаётся сотрудник
+   * с `fieldRole: 'preseller'` (Wave 26 §4.1, развилка вынесена владельцу бэкенда).
+   * Назначить преселлером можно только через карточку точки (A9), по одной.
+   */
   pointIds?: string[];
 }
 
@@ -91,6 +109,17 @@ export interface UpdateUserDto {
   email?: string;
   phone?: string;
   iin?: string;
+  /**
+   * Подроль (Wave 26, D84) — три состояния ключа: нет → не меняем; `null` → снять
+   * (гардом не отбивается никогда, идемпотентно); значение → назначить.
+   *
+   * Роль для гарда берётся ТА, ЧТО БУДЕТ ПОСЛЕ ПАТЧА: один запрос не может одновременно
+   * перевести сотрудника в веб-роль и выдать ему полевую подроль.
+   *
+   * ⚠ Уход из полевой роли СНИМАЕТ подроль даже без этого ключа в теле: вернули человека
+   * в ТП — назначайте подроль заново.
+   */
+  fieldRole?: FieldRole | null;
   [k: string]: unknown;
 }
 
@@ -155,6 +184,17 @@ export const ROLE_LABELS: Record<string, string> = {
   sales_rep: 'Торговый представитель',
   superadmin: 'Суперадмин',
 };
+
+/**
+ * Читаемая ru-подпись подроли (Wave 26, D84). `null`/не задана — «Экспедитор» с пометкой,
+ * потому что эффективная подроль такого ТП в режиме `split` именно экспедиторская, но в
+ * базе значения нет и путать эти два состояния не стоит.
+ */
+export function getFieldRoleLabel(fieldRole: FieldRole | null | undefined): string {
+  if (fieldRole === 'preseller') return 'Преселлер';
+  if (fieldRole === 'expeditor') return 'Экспедитор';
+  return 'Не задана';
+}
 
 /** Извлекает код роли (`admin`/`sales_rep`/…) из объекта или строки. */
 export function getUserRoleName(user: Pick<User, 'role'>): string | undefined {
